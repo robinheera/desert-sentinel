@@ -124,10 +124,4 @@ The compare slider uses Sentinel-2 cloudless yearly maps by EOX IT Services GmbH
 
 To be completed before the final submission.
 
-## AI tools used
 
-- Claude (Anthropic): planning, research and code drafting.
-
-## Team
-
-Add each team member's name and role here.
