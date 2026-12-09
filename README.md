@@ -264,7 +264,7 @@ partnership/                       letters or emails from Al Dhafra partners
 
 Consists of three members:
 1. Robin Heera
-2. Moahammed Nahyan Ashraf
+2. Mohammed Nahyan Ashraf
 3. Jeriah Daniel Stephenson
 
 ## License
