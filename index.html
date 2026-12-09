@@ -180,6 +180,7 @@
         <div class="stat"><b id="sChecked">0</b><span data-i18n="m.checked">checked by team</span></div>
         <div class="stat"><b id="sAcc">–</b><span data-i18n="m.acc">accuracy</span></div>
       </div>
+      <p class="note skip-note" id="skipNote" hidden data-i18n="m.skipNote">Grey areas are towns and farms. They are not watched, because the ground there changes for normal reasons.</p>
       <details class="filters" open>
         <summary data-i18n="f.filters">Filters</summary>
         <div id="yearWrap" hidden>
@@ -207,6 +208,7 @@
         <span><i class="dot" style="background:var(--yellow)"></i><span data-i18n="legend.low">Low</span></span>
         <span><i class="dot" style="background:var(--green)"></i><span data-i18n="legend.confirmed">Confirmed</span></span>
         <span><i class="zone-key"></i><span data-i18n="legend.zone">Area watched</span></span>
+        <span id="skipKey" hidden><i class="skip-key"></i><span data-i18n="legend.skip">Not watched: towns and farms</span></span>
       </div>
       <div class="tools">
         <label class="btn quiet sm"><span data-i18n="tools.load">Load alerts file</span><input type="file" id="fileInput" accept=".geojson,.json"></label>

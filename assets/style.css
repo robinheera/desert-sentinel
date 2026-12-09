@@ -150,6 +150,7 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); margin-bottom: 12px; align-items: center; }
 .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-inline-end: 4px; vertical-align: -1px; }
 .zone-key { display: inline-block; width: 16px; height: 11px; border: 2px dashed #0b5f63; border-radius: 2px; margin-inline-end: 4px; vertical-align: -1px; }
+.skip-key { display: inline-block; width: 16px; height: 11px; border: 1px dashed #6b6b6b; background: rgba(58, 58, 58, .25); border-radius: 2px; margin-inline-end: 4px; vertical-align: -1px; }
 .zone-label { white-space: nowrap; pointer-events: none; }
 .zone-label span { display: inline-block; transform: translateY(calc(-100% - 4px)); background: rgba(11, 95, 99, .92); color: #fff; font: 600 12px/1.3 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif; padding: 2px 8px; border-radius: 6px; }
 .share-text { width: 100%; margin-top: 8px; font-family: inherit; font-size: 13px; line-height: 1.4; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }

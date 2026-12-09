@@ -111,15 +111,38 @@
 
   // ---------------- watch zones (from pipeline/config.json, the same file the satellite check uses) ----------------
   var watchZones = [];
+  var skipAreas = [];           // towns and farm belt inside the zones: not watched (skip_areas in config.json)
   function zoneKm2(b) {
     // area of a latitude/longitude box on the Earth (radius 6,371 km)
     var R = 6371.0088, rad = Math.PI / 180;
     return R * R * Math.abs(b[2] - b[0]) * rad * Math.abs(Math.sin(b[3] * rad) - Math.sin(b[1] * rad));
   }
+  function polyKm2(pts) {
+    // area of a polygon of [lon, lat] points on the Earth (for a box it gives the same as zoneKm2)
+    var R = 6371.0088, rad = Math.PI / 180, s = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var a = pts[i], b = pts[(i + 1) % pts.length];
+      s += (b[0] - a[0]) * rad * (2 + Math.sin(a[1] * rad) + Math.sin(b[1] * rad));
+    }
+    return Math.abs(s * R * R / 2);
+  }
+  function watchedKm2(z) {
+    // desert actually watched in a zone: the box minus its skip areas
+    var skip = skipAreas.reduce(function (s, a) { return a.zone === z.zone ? s + a.km2 : s; }, 0);
+    return Math.max(0, zoneKm2(z.bbox) - skip);
+  }
   function setZones(cfg) {
     watchZones = (cfg && Array.isArray(cfg.zones) ? cfg.zones : []).filter(function (z) {
       return z && z.zone && Array.isArray(z.bbox) && z.bbox.length === 4 && z.bbox.every(function (v) { return isFinite(Number(v)); });
     }).map(function (z) { return { zone: String(z.zone), bbox: z.bbox.map(Number) }; });
+    skipAreas = (cfg && Array.isArray(cfg.skip_areas) ? cfg.skip_areas : []).filter(function (a) {
+      return a && a.zone && Array.isArray(a.polygon) && a.polygon.length >= 3 && a.polygon.every(function (p) {
+        return Array.isArray(p) && p.length === 2 && isFinite(Number(p[0])) && isFinite(Number(p[1]));
+      });
+    }).map(function (a) {
+      var pts = a.polygon.map(function (p) { return [Number(p[0]), Number(p[1])]; });
+      return { zone: String(a.zone), name: String(a.name || ''), pts: pts, km2: polyKm2(pts) };
+    });
     renderStats();
     renderAreas();
     renderZones();
@@ -229,7 +252,7 @@
   function renderStats() {
     renderHistoryNote();
     renderChecksNote();
-    var km2 = watchZones.reduce(function (s, z) { return s + zoneKm2(z.bbox); }, 0);
+    var km2 = watchZones.reduce(function (s, z) { return s + watchedKm2(z); }, 0);
     var last = lastSeen();
     $('hWatched').textContent = km2 ? num(km2) : '–';
     $('hUpdated').textContent = last || '–';
@@ -328,9 +351,16 @@
       L.marker([b[3], b[0]], {
         interactive: false, keyboard: false,
         icon: L.divIcon({ className: 'zone-label', iconSize: null,
-          html: '<span dir="auto">' + esc(zoneName(z.zone)) + ' · ' + num(zoneKm2(b)) + ' ' + esc(t('unit.km2')) + '</span>' })
+          html: '<span dir="auto">' + esc(zoneName(z.zone)) + ' · ' + num(watchedKm2(z)) + ' ' + esc(t('unit.km2')) + '</span>' })
       }).addTo(zoneLayer);
     });
+    // towns and farm belt: shown in grey, not watched
+    skipAreas.forEach(function (a) {
+      L.polygon(a.pts.map(function (p) { return [p[1], p[0]]; }), {
+        color: '#6b6b6b', weight: 1, dashArray: '3 4', fillColor: '#3a3a3a', fillOpacity: 0.2, interactive: false
+      }).addTo(zoneLayer);
+    });
+    $('skipNote').hidden = $('skipKey').hidden = !skipAreas.length;
   }
   function sameSpot(p, id) {
     var c = String(id).split(',');
@@ -408,6 +438,11 @@
     if (leftTile) { map.removeLayer(leftTile); leftTile = null; }
     if (rightTile) { map.removeLayer(rightTile); rightTile = null; }
     var on = toggle.checked;
+    // while comparing, alert shapes show only their outline, so the ground under them stays visible
+    Object.keys(layerById).forEach(function (id) {
+      var g = layerById[id];
+      if (g && g.eachLayer) g.eachLayer(function (l) { if (l.setStyle) l.setStyle({ fillOpacity: on ? 0 : (l.getRadius ? 0.45 : 0.3) }); });
+    });
     if (on) {
       var lo = optionByKey(leftSel.value), ro = optionByKey(rightSel.value);
       if (lo) leftTile = lo.make('leftPane').addTo(map);
@@ -415,7 +450,8 @@
       $('labelLeft').textContent = lo ? lo.label() : '';
       $('labelRight').textContent = ro ? ro.label() : '';
     }
-    var yearly = on && [leftSel.value, rightSel.value].some(function (k) { return k.indexOf('eox-') === 0; });
+    // Sentinel-2 images (yearly maps and the zone images) have 10 m pixels: zoom out so they stay sharp
+    var yearly = on && [leftSel.value, rightSel.value].some(function (k) { return k.indexOf('eox-') === 0 || k.indexOf('ov-') === 0; });
     map.setMaxZoom(yearly ? CMP_MAX_ZOOM : MAX_ZOOM);
     $('cmpHelp').textContent = on ? t('cmp.help') + (yearly ? ' ' + t('cmp.help10m') : '') : '';
     $('compareBar').classList.toggle('on', on);
@@ -577,8 +613,8 @@
     shown.forEach(function (f) {
       var p = f.properties, id = idOf(p), v = verdictOf(id), c = colorFor(p);
       var layer = L.geoJSON(f, {
-        style: { color: c, weight: 3, fillOpacity: 0.3 },
-        pointToLayer: function (feat, ll) { return L.circleMarker(ll, { radius: 9, color: c, weight: 3, fillOpacity: 0.45 }); }
+        style: { color: c, weight: 3, fillOpacity: toggle.checked ? 0 : 0.3 },
+        pointToLayer: function (feat, ll) { return L.circleMarker(ll, { radius: 9, color: c, weight: 3, fillOpacity: toggle.checked ? 0 : 0.45 }); }
       });
       layer.bindPopup(function () { return popupHtml(p); }, { maxWidth: 300 });
       layer.addTo(alertLayer);
@@ -933,7 +969,7 @@
     list.forEach(function (v) { chosen[v] = true; });
     var opts = [{ v: '*', label: t('al.all'), sub: t('al.allSub') }].concat(allZones().map(function (z) {
       var w = watchZones.filter(function (x) { return x.zone === z; })[0];
-      return { v: z, label: zoneName(z), sub: w ? t('al.zoneSub', { n: num(zoneKm2(w.bbox)) }) : '' };
+      return { v: z, label: zoneName(z), sub: w ? t('al.zoneSub', { n: num(watchedKm2(w)) }) : '' };
     }));
     box.innerHTML = opts.map(function (o) {
       return '<label class="choice area"><input type="checkbox" value="' + esc(o.v) + '"' + (chosen[o.v] ? ' checked' : '') + '>' +
