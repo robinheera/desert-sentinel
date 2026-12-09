@@ -43,6 +43,7 @@ var BRIGHT_CHANGE     = 0.08;  // change in average visible reflectance (0 to 1)
 var BSI_CHANGE        = 0.08;  // change in Bare Soil Index (-1 to 1)
 var MIN_PIXELS        = 8;     // smallest patch kept (1 pixel = 10 m x 10 m = 100 m2)
 var NDVI_MAX          = 0.2;   // greener than this in either image = plants (farms, trees): skipped
+var BUILT_MIN         = 0.5;   // Dynamic World built-up chance this high in either period = buildings: skipped
 var SKIP_EDGE_M       = 20;    // also skip this many metres around farms, trees and buildings
 
 var CRS   = 'EPSG:32639';      // UTM zone 39N, covers Madinat Zayed and Liwa
@@ -89,12 +90,20 @@ var change  = dBright.addBands(dBsi);
 
 // Skip farms, trees, buildings and water: they change for normal reasons (crops, new houses)
 // and would only give false alarms. Plants come from the two images themselves (NDVI);
-// farms, towns and water come from the ESA WorldCover 2021 land cover map (10 m).
+// farms, towns and water come from the ESA WorldCover 2021 land cover map (10 m);
+// buildings, including houses built since 2021, come from Dynamic World (made from the same
+// Sentinel-2 images, every few days).
 var plants = before.normalizedDifference(['B8', 'B4']).gt(NDVI_MAX)
   .or(after.normalizedDifference(['B8', 'B4']).gt(NDVI_MAX));
 var landCover = ee.ImageCollection('ESA/WorldCover/v200').first().select('Map');
 var notDesert = landCover.remap([20, 30, 60], [0, 0, 0], 1);   // keep shrubland, grassland, bare ground
-var skip = plants.or(notDesert)
+function builtChance(start, end) {
+  var col = ee.ImageCollection('GOOGLE/DYNAMICWORLD/V1')
+    .filterBounds(zones).filterDate(start, end).select('built');
+  return ee.Image(ee.Algorithms.If(col.size().gt(0), col.mean(), ee.Image.constant(0).rename('built'))).unmask(0);
+}
+var buildings = builtChance(BEFORE_START, BEFORE_END).max(builtChance(AFTER_START, AFTER_END)).gte(BUILT_MIN);
+var skip = plants.or(notDesert).or(buildings)
   .reproject({crs: CRS, scale: SCALE})
   .focalMax({radius: SKIP_EDGE_M, units: 'meters'});
 

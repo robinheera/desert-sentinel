@@ -29,6 +29,7 @@
   "bsi_change": 0.08,
   "min_pixels": 8,
   "ndvi_max": 0.2,
+  "built_min": 0.5,
   "skip_edge_m": 20,
   "min_confidence_to_alert": 0.3,
   "crs": "EPSG:32639",
