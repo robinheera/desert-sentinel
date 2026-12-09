@@ -152,7 +152,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 ### 1. Website
 
 1. Turn on GitHub Pages for this repo (**Settings → Pages →** deploy from the `main` branch, root folder). The site appears at `https://robinheera.github.io/desert-sentinel/`.
-2. Fill in the settings at the top of `assets/app.js`: the team WhatsApp number and/or report form link (for the Report page) and the OneSignal App ID (for alerts). Until then, the site tells visitors these features are coming soon. The app can already be installed.
+2. Fill in the settings at the top of `assets/app.js`: the team WhatsApp number and/or report form link (for the Report page) and the OneSignal App ID (for alerts). Until then, the site tells visitors these features are coming soon.
 3. All English and Arabic text is in `assets/i18n.js`.
 
 Pages: `#home`, `#map`, `#report`, `#alerts`, `#how`, `#about`. A link like `#map/23.67120,53.65520` opens the map at the alert at that latitude and longitude. On the map you can also use **Load alerts file** to open any GeoJSON file.
