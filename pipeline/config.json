@@ -1,6 +1,6 @@
 {
   "earth_engine_project": "PUT-YOUR-GOOGLE-CLOUD-PROJECT-ID-HERE",
-  "website_url": "https://YOUR-USERNAME.github.io/desert-sentinel/",
+  "website_url": "https://robinheera.github.io/desert-sentinel/",
   "zones": [
     {
       "zone": "Madinat Zayed outskirts",
