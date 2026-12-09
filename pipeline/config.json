@@ -1,5 +1,5 @@
 {
-  "earth_engine_project": "PUT-YOUR-GOOGLE-CLOUD-PROJECT-ID-HERE",
+  "earth_engine_project": "apptest-431911",
   "website_url": "https://robinheera.github.io/desert-sentinel/",
   "zones": [
     {
