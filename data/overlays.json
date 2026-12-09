@@ -1,1 +1,58 @@
-[]
+[
+  {
+    "label": "Madinat Zayed outskirts before (2025-09)",
+    "file": "madinat-zayed-outskirts-before.png",
+    "bounds": [
+      [
+        23.62,
+        53.62
+      ],
+      [
+        23.72,
+        53.78
+      ]
+    ]
+  },
+  {
+    "label": "Madinat Zayed outskirts after (2026-09)",
+    "file": "madinat-zayed-outskirts-after.png",
+    "bounds": [
+      [
+        23.62,
+        53.62
+      ],
+      [
+        23.72,
+        53.78
+      ]
+    ]
+  },
+  {
+    "label": "Liwa edge before (2025-09)",
+    "file": "liwa-edge-before.png",
+    "bounds": [
+      [
+        23.05,
+        53.7
+      ],
+      [
+        23.17,
+        53.9
+      ]
+    ]
+  },
+  {
+    "label": "Liwa edge after (2026-09)",
+    "file": "liwa-edge-after.png",
+    "bounds": [
+      [
+        23.05,
+        53.7
+      ],
+      [
+        23.17,
+        53.9
+      ]
+    ]
+  }
+]
