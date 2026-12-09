@@ -32,8 +32,9 @@ var zones = ee.FeatureCollection([
 // ---------------------------------------------------------------------
 // 2. SETTINGS
 // ---------------------------------------------------------------------
-var BEFORE_START = '2024-01-01';
-var BEFORE_END   = '2024-03-31';
+// The same months one year apart, so the sun and the season match and only real changes show.
+var BEFORE_START = '2025-09-01';
+var BEFORE_END   = '2025-11-30';
 var AFTER_START  = '2026-09-01';
 var AFTER_END    = '2026-11-30';
 
@@ -41,6 +42,8 @@ var MAX_CLOUD_PERCENT = 10;    // skip images cloudier than this
 var BRIGHT_CHANGE     = 0.08;  // change in average visible reflectance (0 to 1)
 var BSI_CHANGE        = 0.08;  // change in Bare Soil Index (-1 to 1)
 var MIN_PIXELS        = 8;     // smallest patch kept (1 pixel = 10 m x 10 m = 100 m2)
+var NDVI_MAX          = 0.2;   // greener than this in either image = plants (farms, trees): skipped
+var SKIP_EDGE_M       = 20;    // also skip this many metres around farms, trees and buildings
 
 var CRS   = 'EPSG:32639';      // UTM zone 39N, covers Madinat Zayed and Liwa
 var SCALE = 10;                // metres per pixel
@@ -84,8 +87,20 @@ var dBright = after.select('BRIGHT').subtract(before.select('BRIGHT')).rename('d
 var dBsi    = after.select('BSI').subtract(before.select('BSI')).rename('dBSI');
 var change  = dBright.addBands(dBsi);
 
+// Skip farms, trees, buildings and water: they change for normal reasons (crops, new houses)
+// and would only give false alarms. Plants come from the two images themselves (NDVI);
+// farms, towns and water come from the ESA WorldCover 2021 land cover map (10 m).
+var plants = before.normalizedDifference(['B8', 'B4']).gt(NDVI_MAX)
+  .or(after.normalizedDifference(['B8', 'B4']).gt(NDVI_MAX));
+var landCover = ee.ImageCollection('ESA/WorldCover/v200').first().select('Map');
+var notDesert = landCover.remap([20, 30, 60], [0, 0, 0], 1);   // keep shrubland, grassland, bare ground
+var skip = plants.or(notDesert)
+  .reproject({crs: CRS, scale: SCALE})
+  .focalMax({radius: SKIP_EDGE_M, units: 'meters'});
+
 var changed = dBright.abs().gt(BRIGHT_CHANGE)
   .or(dBsi.abs().gt(BSI_CHANGE))
+  .and(skip.not())
   .selfMask()
   .reproject({crs: CRS, scale: SCALE});
 
@@ -201,6 +216,7 @@ var rgb = {bands: ['B4', 'B3', 'B2'], min: 0, max: 0.35};
 Map.centerObject(zones, 11);
 Map.addLayer(before, rgb, 'Before (' + BEFORE_START.slice(0, 4) + ')', false);
 Map.addLayer(after, rgb, 'After (' + AFTER_START.slice(0, 4) + ')');
+Map.addLayer(skip.selfMask().clip(zones), {palette: ['00c853'], opacity: 0.35}, 'Skipped: farms, trees, town', false);
 Map.addLayer(candidates, {palette: ['ff0000']}, 'Changed patches');
 Map.addLayer(alerts.style({color: 'ffff00', fillColor: '00000000', width: 2}), {}, 'Alerts');
 Map.addLayer(zones.style({color: '00ffff', fillColor: '00000000'}), {}, 'Watch zones');

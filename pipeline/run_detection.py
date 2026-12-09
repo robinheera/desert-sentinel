@@ -105,8 +105,23 @@ def build_stack(zones, period, required=True):
     d_bright = after.select("BRIGHT").subtract(before.select("BRIGHT")).rename("dBRIGHT")
     d_bsi = after.select("BSI").subtract(before.select("BSI")).rename("dBSI")
     change = d_bright.addBands(d_bsi)
-    return {"change": change, "d_bright": d_bright, "d_bsi": d_bsi,
+    return {"change": change, "d_bright": d_bright, "d_bsi": d_bsi, "desert": desert_only(before, after),
             "stack": after.select(BANDS).addBands(change)}
+
+
+def desert_only(before, after):
+    """1 where the ground is open desert: no plants in either image (farms, trees) and not farmland,
+    town or water on the ESA WorldCover 2021 map, with a small edge around them. Those places change
+    for normal reasons (crops, new houses) and would only give false alarms."""
+    ndvi_max = CONFIG.get("ndvi_max", 0.2)
+    plants = (before.normalizedDifference(["B8", "B4"]).gt(ndvi_max)
+              .Or(after.normalizedDifference(["B8", "B4"]).gt(ndvi_max)))
+    cover = ee.ImageCollection("ESA/WorldCover/v200").first().select("Map")
+    not_desert = cover.remap([20, 30, 60], [0, 0, 0], 1)   # keep shrubland, grassland, bare ground
+    skip = (plants.Or(not_desert)
+            .reproject(crs=CONFIG["crs"], scale=CONFIG["scale"])
+            .focalMax(radius=CONFIG.get("skip_edge_m", 20), units="meters"))
+    return skip.Not()
 
 
 def parse_period(text):
@@ -194,6 +209,7 @@ def detect_between(zones, period, classifier=None, required=True):
 
     changed = (d_bright.abs().gt(CONFIG["bright_change"])
                .Or(d_bsi.abs().gt(CONFIG["bsi_change"]))
+               .And(built["desert"])
                .selfMask()
                .reproject(crs=crs, scale=scale))
     patch_size = changed.connectedPixelCount(256, True)

@@ -28,6 +28,8 @@
   "bright_change": 0.08,
   "bsi_change": 0.08,
   "min_pixels": 8,
+  "ndvi_max": 0.2,
+  "skip_edge_m": 20,
   "min_confidence_to_alert": 0.3,
   "crs": "EPSG:32639",
   "scale": 10,
