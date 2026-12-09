@@ -1,4 +1,6 @@
-Look-back run, 9 December 2026 (towns and farms still included). The folder path is shortened for privacy.
+Desert Sentinel run log. Folder paths are shortened for privacy.
+
+1. Look-back to 2019, run on 9 December 2026 (towns and farms still included)
 
 desert-sentinel>python pipeline/lookback.py
 Preparing the AI classifier...
@@ -56,3 +58,14 @@ Running the analysis in Earth Engine (this can take a minute)...
   2026: 273
 Saved desert-sentinel\data\history.geojson and desert-sentinel\data\history_summary.csv.
 Next: open the website's alert map, choose 'Past years', and check alerts against Google Earth's historical images (Real or False alarm) to get your accuracy figure.
+
+2. Latest alerts, run on 9 December 2026 (towns and farms still included)
+
+desert-sentinel>python pipeline/run_detection.py --no-alerts
+Building before and after images...
+No data/training.geojson yet, so alerts stay unclassified.
+  46 clear images between 2026-07-27 and 2026-10-25
+  15 clear images between 2026-10-25 and 2026-12-09
+Running the analysis in Earth Engine (this can take a minute)...
+77 change patches found, 74 new alert(s) added to desert-sentinel\data\alerts.geojson.
+Done. Commit and push data/alerts.geojson to update the website.
