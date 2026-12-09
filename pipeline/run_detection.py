@@ -1,0 +1,309 @@
+"""Desert Sentinel - automatic detection pipeline.
+
+One command does the whole job:
+  1. downloads nothing: Google Earth Engine does the image work in the cloud
+  2. compares the last few weeks of Sentinel-2 images with the months before
+  3. finds patches where the ground changed sharply (dumping, digging, tracks)
+  4. sorts them with the AI classifier trained on your labelled points
+  5. adds new alerts to data/alerts.geojson (the website reads this file)
+  6. sends a free app notification for each new alert
+
+Setup (one time, on a team member's laptop):
+  pip install earthengine-api
+  earthengine authenticate
+  Put your Google Cloud project ID in pipeline/config.json
+  (the project must be registered for Earth Engine, non-commercial use is free)
+
+Optional, for the AI classifier:
+  Save labelled examples as data/training.geojson. Two ways to make it:
+  - the website's alert map: mark alerts Real (and their type) or False alarm,
+    then press "Download AI training file"
+  - section 6 of earth-engine/change_detection.js
+
+Optional, for app notifications:
+  set ONESIGNAL_APP_ID and ONESIGNAL_API_KEY (see notify/send_alerts.py)
+
+Run:
+  python pipeline/run_detection.py              # detect and alert
+  python pipeline/run_detection.py --no-alerts  # detect only
+"""
+
+import datetime as dt
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+try:
+    import ee
+except ImportError:
+    sys.exit("Install the Earth Engine API first: pip install earthengine-api")
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG = json.loads((ROOT / "pipeline" / "config.json").read_text(encoding="utf-8"))
+ALERTS_FILE = ROOT / "data" / "alerts.geojson"
+TRAINING_FILE = ROOT / "data" / "training.geojson"
+
+BANDS = ["B2", "B3", "B4", "B8", "B11"]
+CLASS_NAMES = ["dump", "digging", "tracks", "natural sand"]
+INPUT_BANDS = BANDS + ["dBRIGHT", "dBSI"]
+
+
+def date_windows(today):
+    after_end = today
+    after_start = today - dt.timedelta(days=CONFIG["after_days"])
+    before_end = after_start - dt.timedelta(days=CONFIG["before_gap_days"])
+    before_start = before_end - dt.timedelta(days=CONFIG["before_days"])
+    return [d.isoformat() for d in (before_start, before_end, after_start, after_end)]
+
+
+def make_zones():
+    feats = [ee.Feature(ee.Geometry.Rectangle(z["bbox"]), {"zone": z["zone"]}) for z in CONFIG["zones"]]
+    return ee.FeatureCollection(feats)
+
+
+def composite(zones, start, end, required=True):
+    """Median of the clear Sentinel-2 images between start and end (end date not included).
+    Returns None when there are no clear images and required is False."""
+    col = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+           .filterBounds(zones)
+           .filterDate(start, end)
+           .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", CONFIG["max_cloud_percent"])))
+    n = col.size().getInfo()
+    if n == 0:
+        if required:
+            sys.exit(f"No clear Sentinel-2 images between {start} and {end}. "
+                     "Increase after_days/before_days or max_cloud_percent in config.json.")
+        return None
+    print(f"  {n} clear images between {start} and {end}")
+    return (col.select(BANDS)
+            .map(lambda img: img.divide(10000))
+            .median()
+            .clip(zones))
+
+
+def add_indices(img):
+    bright = img.select(["B2", "B3", "B4"]).reduce(ee.Reducer.mean()).rename("BRIGHT")
+    bsi = img.expression(
+        "((SWIR + RED) - (NIR + BLUE)) / ((SWIR + RED) + (NIR + BLUE))",
+        {"SWIR": img.select("B11"), "RED": img.select("B4"),
+         "NIR": img.select("B8"), "BLUE": img.select("B2")}).rename("BSI")
+    return img.addBands(bright).addBands(bsi)
+
+
+def build_stack(zones, period, required=True):
+    """period = (before_start, before_end, after_start, after_end).
+    Returns the after image, the change bands and the AI input stack, or None if images are missing."""
+    b_start, b_end, a_start, a_end = period
+    before = composite(zones, b_start, b_end, required)
+    if before is None:
+        return None
+    after = composite(zones, a_start, a_end, required)
+    if after is None:
+        return None
+    before, after = add_indices(before), add_indices(after)
+    d_bright = after.select("BRIGHT").subtract(before.select("BRIGHT")).rename("dBRIGHT")
+    d_bsi = after.select("BSI").subtract(before.select("BSI")).rename("dBSI")
+    change = d_bright.addBands(d_bsi)
+    return {"change": change, "d_bright": d_bright, "d_bsi": d_bsi,
+            "stack": after.select(BANDS).addBands(change)}
+
+
+def parse_period(text):
+    """'2026-09-01 to 2026-11-30' -> ('2026-09-01', '2026-11-30'), otherwise None."""
+    parts = [p.strip() for p in str(text or "").split(" to ")]
+    if len(parts) != 2:
+        return None
+    try:
+        dt.date.fromisoformat(parts[0])
+        dt.date.fromisoformat(parts[1])
+    except ValueError:
+        return None
+    return parts[0], parts[1]
+
+
+def load_training():
+    """Labelled examples from data/training.geojson as (geometry, class, period or None).
+    The website's 'Download AI training file' button and section 6 of the Code Editor
+    script both write this file. class: 0 dump, 1 digging, 2 tracks, 3 natural sand / not damage."""
+    if not TRAINING_FILE.exists():
+        return []
+    data = json.loads(TRAINING_FILE.read_text(encoding="utf-8"))
+    rows = []
+    for f in data.get("features", []):
+        props = f.get("properties") or {}
+        geom = f.get("geometry")
+        try:
+            cls = int(props.get("class"))
+        except (TypeError, ValueError):
+            continue
+        if not geom or not 0 <= cls < len(CLASS_NAMES):
+            continue
+        before, after = parse_period(props.get("before_period")), parse_period(props.get("after_period"))
+        period = before + after if before and after else None
+        rows.append((geom, cls, period))
+    return rows
+
+
+def train_classifier(zones, default_period):
+    """Train the random forest. Each labelled example is measured in the images of the
+    period it was labelled in, so old labels stay correct. Returns None if there is too little."""
+    rows = load_training()
+    if not rows:
+        print("No data/training.geojson yet, so alerts stay unclassified.")
+        return None
+    groups = {}
+    for geom, cls, period in rows:
+        groups.setdefault(period or tuple(default_period), []).append((geom, cls))
+
+    samples = []
+    for period, items in groups.items():
+        built = build_stack(zones, period, required=False)
+        if built is None:
+            print(f"  Skipped {len(items)} labelled example(s): no clear images for "
+                  f"{period[0]} to {period[1]} or {period[2]} to {period[3]}.")
+            continue
+        fc = ee.FeatureCollection([ee.Feature(ee.Geometry(g), {"class": c}) for g, c in items])
+        samples.append(built["stack"].sampleRegions(collection=fc, properties=["class"], scale=CONFIG["scale"]))
+    if not samples:
+        print("No usable labelled examples, so alerts stay unclassified.")
+        return None
+
+    merged = samples[0]
+    for extra in samples[1:]:
+        merged = merged.merge(extra)
+    counts = merged.aggregate_histogram("class").getInfo() or {}
+    print("  Training pixels per class:",
+          ", ".join(f"{CLASS_NAMES[int(float(k))]}: {v}" for k, v in sorted(counts.items(), key=lambda kv: float(kv[0]))))
+    if len(counts) < 2:
+        print("Label at least two different types to train the AI. Alerts stay unclassified for now.")
+        return None
+    return ee.Classifier.smileRandomForest(50).train(
+        features=merged, classProperty="class", inputProperties=INPUT_BANDS)
+
+
+def detect_between(zones, period, classifier=None, required=True):
+    """Find change patches between the before and after windows of period.
+    Returns a list of GeoJSON features, or None if images are missing and required is False."""
+    crs, scale = CONFIG["crs"], CONFIG["scale"]
+    b_start, b_end, a_start, a_end = period
+    built = build_stack(zones, period, required)
+    if built is None:
+        return None
+    change, d_bright, d_bsi = built["change"], built["d_bright"], built["d_bsi"]
+
+    changed = (d_bright.abs().gt(CONFIG["bright_change"])
+               .Or(d_bsi.abs().gt(CONFIG["bsi_change"]))
+               .selfMask()
+               .reproject(crs=crs, scale=scale))
+    patch_size = changed.connectedPixelCount(256, True)
+    candidates = changed.updateMask(patch_size.gte(CONFIG["min_pixels"])).toInt()
+
+    alerts = candidates.reduceToVectors(
+        geometry=zones.geometry(), crs=crs, scale=scale, geometryType="polygon",
+        eightConnected=True, labelProperty="flag", maxPixels=1e9, bestEffort=True)
+
+    def describe(f):
+        geom = f.geometry()
+        stats = change.reduceRegion(reducer=ee.Reducer.mean(), geometry=geom, scale=scale, maxPixels=1e8)
+        db = ee.Number(ee.Algorithms.If(stats.get("dBRIGHT"), stats.get("dBRIGHT"), 0))
+        ds = ee.Number(ee.Algorithms.If(stats.get("dBSI"), stats.get("dBSI"), 0))
+        centroid = geom.centroid(1).transform("EPSG:4326", 1).coordinates()
+        return (ee.Feature(geom.transform("EPSG:4326", 1))
+                .set({
+                    "zone": ee.Feature(zones.filterBounds(geom).first()).get("zone"),
+                    "area_m2": geom.area(1).round(),
+                    "d_brightness": db,
+                    "d_bare_soil": ds,
+                    "confidence": db.abs().add(ds.abs()).divide(0.4).min(1),
+                    "lon": centroid.get(0),
+                    "lat": centroid.get(1),
+                    "before_period": f"{b_start} to {b_end}",
+                    "after_period": f"{a_start} to {a_end}",
+                    "class_name": "unclassified",
+                }))
+
+    alerts = alerts.map(describe)
+
+    if classifier is not None:
+        classified = built["stack"].classify(classifier).rename("class")
+
+        def classify(f):
+            mode = classified.reduceRegion(
+                reducer=ee.Reducer.mode(), geometry=f.geometry(), scale=scale, maxPixels=1e8).get("class")
+            # Earth Engine treats 0 as false, and 0 is "dump", so test for a missing value explicitly.
+            idx = ee.Number(ee.Algorithms.If(ee.Algorithms.IsEqual(mode, None), 3, mode)).round().int()
+            return f.set("class_name", ee.List(CLASS_NAMES).get(idx))
+
+        alerts = alerts.map(classify).filter(ee.Filter.neq("class_name", "natural sand"))
+
+    print("Running the analysis in Earth Engine (this can take a minute)...")
+    return alerts.getInfo().get("features", [])
+
+
+def detect(today):
+    zones = make_zones()
+    period = date_windows(today)
+    print("Building before and after images...")
+    classifier = train_classifier(zones, period)
+    return detect_between(zones, period, classifier, required=True)
+
+
+def init_earth_engine():
+    project = CONFIG.get("earth_engine_project", "")
+    if not project or project.startswith("PUT-"):
+        sys.exit("Put your Google Cloud project ID in pipeline/config.json first.")
+    ee.Initialize(project=project)
+
+
+def alert_key(props):
+    return f"{float(props['lat']):.4f},{float(props['lon']):.4f}"
+
+
+def merge(new_features, today):
+    """Keep earlier alerts, add only new ones, and mark when each was first seen."""
+    existing = []
+    if ALERTS_FILE.exists():
+        existing = json.loads(ALERTS_FILE.read_text(encoding="utf-8")).get("features", [])
+    known = {alert_key(f["properties"]) for f in existing if "lat" in f.get("properties", {})}
+
+    added = []
+    for f in new_features:
+        props = f.get("properties", {})
+        if "lat" not in props or "lon" not in props:
+            continue
+        key = alert_key(props)
+        if key in known:
+            continue
+        props["first_seen"] = today.isoformat()
+        f.pop("id", None)
+        added.append(f)
+        known.add(key)
+
+    ALERTS_FILE.parent.mkdir(exist_ok=True)
+    # last_check tells the website when the desert was last checked, even when nothing new was found
+    ALERTS_FILE.write_text(json.dumps({"type": "FeatureCollection", "last_check": today.isoformat(),
+                                       "features": existing + added}, indent=1),
+                           encoding="utf-8")
+    return added
+
+
+def main():
+    init_earth_engine()
+
+    today = dt.date.today()
+    features = detect(today)
+    added = merge(features, today)
+    print(f"{len(features)} change patches found, {len(added)} new alert(s) added to {ALERTS_FILE}.")
+
+    if "--no-alerts" not in sys.argv and added:
+        spec = importlib.util.spec_from_file_location("send_alerts", ROOT / "notify" / "send_alerts.py")
+        notify = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(notify)
+        notify.send_new_alerts(min_confidence=CONFIG["min_confidence_to_alert"])
+
+    print("Done. Commit and push data/alerts.geojson to update the website.")
+
+
+if __name__ == "__main__":
+    main()

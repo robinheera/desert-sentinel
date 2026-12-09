@@ -1,0 +1,39 @@
+{
+  "earth_engine_project": "PUT-YOUR-GOOGLE-CLOUD-PROJECT-ID-HERE",
+  "website_url": "https://YOUR-USERNAME.github.io/desert-sentinel/",
+  "zones": [
+    {
+      "zone": "Madinat Zayed outskirts",
+      "bbox": [
+        53.62,
+        23.62,
+        53.78,
+        23.72
+      ]
+    },
+    {
+      "zone": "Liwa edge",
+      "bbox": [
+        53.7,
+        23.05,
+        53.9,
+        23.17
+      ]
+    }
+  ],
+  "after_days": 45,
+  "before_gap_days": 0,
+  "before_days": 90,
+  "max_cloud_percent": 10,
+  "bright_change": 0.08,
+  "bsi_change": 0.08,
+  "min_pixels": 8,
+  "min_confidence_to_alert": 0.3,
+  "crs": "EPSG:32639",
+  "scale": 10,
+  "lookback": {
+    "first_year": 2019,
+    "season_start": "01-01",
+    "season_end": "04-01"
+  }
+}

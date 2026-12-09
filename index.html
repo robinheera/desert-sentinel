@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desert Sentinel</title>
+<meta name="description" content="Desert Sentinel uses satellite images to find new dumping, digging and vehicle damage in Al Dhafra's desert. حارس الصحراء يرصد أضرار صحراء الظفرة بالأقمار الصناعية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b5f63">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Desert Sentinel">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="#home">
+      <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#0b5f63"/><path d="M4 29c6-5 11-5 17-2s10 3 15-1v10H4z" fill="#e8c28d"/><path d="M4 33c7-3 13-3 19 0s9 2 13 0v3H4z" fill="#c9802a"/><g transform="translate(27 11) rotate(-25)"><rect x="-8" y="-2.5" width="5" height="5" fill="#9fd6d2"/><rect x="3" y="-2.5" width="5" height="5" fill="#9fd6d2"/><rect x="-3" y="-3.5" width="6" height="7" rx="1.5" fill="#fff"/></g></svg>
+      <span class="brand-name"><span data-i18n="brand">Desert Sentinel</span><span class="brand-sub" data-i18n="brand.sub">Al Dhafra desert watch</span></span>
+    </a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="#home" data-route="home" data-i18n="nav.home">Home</a>
+      <a href="#map" data-route="map" data-i18n="nav.map">Alert map</a>
+      <a href="#report" data-route="report" data-i18n="nav.report">Report damage</a>
+      <a href="#alerts" data-route="alerts" data-i18n="nav.alerts">Get alerts</a>
+      <a href="#how" data-route="how" data-i18n="nav.how">How it works</a>
+      <a href="#about" data-route="about" data-i18n="nav.about">About</a>
+    </nav>
+    <button class="lang-btn" id="langBtn" type="button" lang="ar">العربية</button>
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="nav.menu">Menu</button>
+  </div>
+</header>
+
+<main>
+<!-- ================= HOME ================= -->
+<section class="page" id="page-home">
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow" data-i18n="home.eyebrow">Al Dhafra region</p>
+        <h1 data-i18n="home.title">Protecting Al Dhafra's desert, together</h1>
+        <p class="lead" data-i18n="home.lead"></p>
+        <div class="actions">
+          <a class="btn" href="#map" data-i18n="home.ctaMap">See the alert map</a>
+          <a class="btn secondary" href="#report" data-i18n="home.ctaReport">Report damage</a>
+        </div>
+      </div>
+      <div class="hero-art" id="heroArt">
+        <svg viewBox="0 0 480 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3140"/><stop offset=".55" stop-color="#7a6a5c"/><stop offset="1" stop-color="#e9b77a"/></linearGradient>
+            <linearGradient id="d1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c98f"/><stop offset="1" stop-color="#d9a05c"/></linearGradient>
+            <linearGradient id="d2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d99a52"/><stop offset="1" stop-color="#b9783a"/></linearGradient>
+            <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          </defs>
+          <rect width="480" height="360" fill="url(#sky)"/>
+          <circle cx="380" cy="96" r="38" fill="#ffe2b0" opacity=".85"/>
+          <g fill="#fff" opacity=".7"><circle cx="60" cy="40" r="1.4"/><circle cx="140" cy="70" r="1"/><circle cx="250" cy="30" r="1.2"/><circle cx="310" cy="55" r="1"/><circle cx="430" cy="28" r="1.3"/></g>
+          <path d="M150 74 L95 300 L285 300 Z" fill="url(#beam)"/>
+          <g transform="translate(150 70) rotate(-18)">
+            <rect x="-44" y="-9" width="32" height="18" fill="#8fd0ca" stroke="#e8fbf9" stroke-width="2"/>
+            <rect x="12" y="-9" width="32" height="18" fill="#8fd0ca" stroke="#e8fbf9" stroke-width="2"/>
+            <rect x="-11" y="-14" width="22" height="28" rx="4" fill="#f4f1ea"/>
+            <circle cx="0" cy="17" r="4" fill="#0b5f63"/>
+          </g>
+          <path d="M0 236 C70 196 150 200 220 230 S360 262 480 214 V360 H0 Z" fill="url(#d1)"/>
+          <path d="M0 236 C70 196 150 200 220 230" fill="none" stroke="#fff2dc" stroke-width="2" opacity=".6"/>
+          <path d="M0 286 C90 258 170 262 250 290 S390 312 480 278 V360 H0 Z" fill="url(#d2)"/>
+          <g>
+            <rect x="166" y="262" width="42" height="18" rx="3" fill="none" stroke="#e53935" stroke-width="3"/>
+            <circle cx="187" cy="271" r="30" fill="none" stroke="#e53935" stroke-width="2" stroke-dasharray="5 5"/>
+            <path d="M187 214 c-10 0-17 7-17 16 0 12 17 26 17 26s17-14 17-26c0-9-7-16-17-16z" fill="#e53935"/>
+            <circle cx="187" cy="230" r="6" fill="#fff"/>
+          </g>
+          <g>
+            <path d="M352 236 c-8 0-13 5-13 12 0 9 13 20 13 20s13-11 13-20c0-7-5-12-13-12z" fill="#f39c12"/>
+            <circle cx="352" cy="248" r="4.5" fill="#fff"/>
+          </g>
+        </svg>
+        <canvas id="globe" aria-hidden="true"></canvas>
+        <div class="g-ui" id="globeUi">
+          <span class="g-pin" id="gPin" aria-hidden="true" data-i18n="globe.pin">Al Dhafra</span>
+          <p class="g-card g-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l4-4 3 3-4 4zM14 20l4-4 3 3-4 4z" fill="#8fd0ca"/><rect x="9" y="9" width="6" height="6" rx="1.5" transform="rotate(45 12 12)" fill="#f4f1ea"/></svg><span class="g-tag-txt"><span data-i18n="globe.tag">Satellite watch</span><span class="g-tag-place"> · <span data-i18n="globe.pin">Al Dhafra</span></span></span></p>
+          <div class="g-card g-stat">
+            <b><span id="gKm">–</span> <span data-i18n="unit.km2">km²</span></b>
+            <span data-i18n="globe.watched">of desert watched</span>
+            <small id="gCheck"></small>
+          </div>
+          <div id="gAlertBox"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="wrap">
+      <h2 data-i18n="home.actions">What would you like to do?</h2>
+      <div class="grid g4">
+        <a class="card action-card" href="#map">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span>
+          <h3 data-i18n="act.map.t">Check the map</h3>
+          <p data-i18n="act.map.d"></p>
+          <span class="go"><span data-i18n="nav.map">Alert map</span> <span class="go-arrow">→</span></span>
+        </a>
+        <a class="card action-card" href="#report">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><path d="M12 7v4M12 14h.01"/></svg></span>
+          <h3 data-i18n="act.report.t">Report something you saw</h3>
+          <p data-i18n="act.report.d"></p>
+          <span class="go"><span data-i18n="nav.report">Report damage</span> <span class="go-arrow">→</span></span>
+        </a>
+        <a class="card action-card" href="#alerts">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 16V11a6 6 0 0 0-12 0v5l-2 2h16z"/><path d="M10 21h4"/></svg></span>
+          <h3 data-i18n="act.alerts.t">Get alerts for your area</h3>
+          <p data-i18n="act.alerts.d"></p>
+          <span class="go"><span data-i18n="nav.alerts">Get alerts</span> <span class="go-arrow">→</span></span>
+        </a>
+        <a class="card action-card" href="#how">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg></span>
+          <h3 data-i18n="act.how.t">Learn how it works</h3>
+          <p data-i18n="act.how.d"></p>
+          <span class="go"><span data-i18n="nav.how">How it works</span> <span class="go-arrow">→</span></span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="wrap">
+      <h2 data-i18n="stats.title">Latest results</h2>
+      <div class="stats">
+        <div class="stat"><b id="hAlerts">–</b><span data-i18n="stats.alerts">alerts found</span></div>
+        <div class="stat"><b id="hArea">–</b><span data-i18n="stats.area">m² of changed ground</span></div>
+        <div class="stat"><b id="hWatched">–</b><span data-i18n="stats.watched">km² of desert watched</span></div>
+        <div class="stat"><b id="hUpdated">–</b><span data-i18n="stats.updated">last satellite check</span></div>
+      </div>
+      <p class="note" id="hNote" data-i18n="stats.empty"></p>
+      <p class="note" id="hChecks" hidden></p>
+      <p class="note" id="hHistory" hidden></p>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="wrap">
+      <h2 data-i18n="why.title">Why it matters</h2>
+      <div class="grid g3">
+        <div class="card"><h3 data-i18n="why.1.t"></h3><p data-i18n="why.1.d"></p>
+          <a class="src" target="_blank" rel="noopener" href="https://gulfnews.com/uae/environment/abu-dhabi-fines-company-dh150000-for-repeatedly-damaging-rare-desert-formations-1.500706311"><span data-i18n="source">Source</span>: Gulf News</a></div>
+        <div class="card"><h3 data-i18n="why.2.t"></h3><p data-i18n="why.2.d"></p>
+          <a class="src" target="_blank" rel="noopener" href="https://www.khaleejtimes.com/uae/abu-dhabi/dispose-of-your-waste-properly-or-face-fines-of-up-to-dh100000-in-uae"><span data-i18n="source">Source</span>: Khaleej Times</a></div>
+        <div class="card"><h3 data-i18n="why.3.t"></h3><p data-i18n="why.3.d"></p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MAP ================= -->
+<section class="page" id="page-map">
+  <div class="tool">
+    <aside class="panel">
+      <h1 data-i18n="map.title">Alert map</h1>
+      <p class="sub" data-i18n="map.sub"></p>
+      <div class="view-switch">
+        <label class="lbl" for="fView" data-i18n="view.label">Show</label>
+        <select id="fView">
+          <option value="latest" data-i18n="view.latest">Latest alerts</option>
+          <option value="history" data-i18n="view.history">Past years (look-back)</option>
+        </select>
+      </div>
+      <div class="mini">
+        <div class="stat"><b id="sShown">0</b><span data-i18n="m.shown">alerts shown</span></div>
+        <div class="stat"><b id="sArea">0</b><span data-i18n="m.area">m² flagged</span></div>
+        <div class="stat"><b id="sChecked">0</b><span data-i18n="m.checked">checked by team</span></div>
+        <div class="stat"><b id="sAcc">–</b><span data-i18n="m.acc">accuracy</span></div>
+      </div>
+      <details class="filters" open>
+        <summary data-i18n="f.filters">Filters</summary>
+        <div id="yearWrap" hidden>
+          <label class="lbl" for="fYear" data-i18n="f.year">Year</label>
+          <select id="fYear"></select>
+        </div>
+        <label class="lbl" for="fZone" data-i18n="f.zone">Area</label>
+        <select id="fZone"></select>
+        <label class="lbl" for="fType" data-i18n="f.type">Type</label>
+        <select id="fType"></select>
+        <label class="lbl" for="fStatus" data-i18n="f.status">Status</label>
+        <select id="fStatus">
+          <option value="" data-i18n="f.all">All</option>
+          <option value="unchecked" data-i18n="f.unchecked">Not checked yet</option>
+          <option value="real" data-i18n="f.real">Confirmed</option>
+          <option value="false" data-i18n="f.false">False alarm</option>
+        </select>
+        <label class="lbl" for="fConf"><span data-i18n="f.conf">Minimum confidence</span>: <span id="fConfVal">0</span>%</label>
+        <input type="range" id="fConf" min="0" max="100" step="5" value="0">
+      </details>
+      <div class="legend">
+        <span data-i18n="legend.conf">Confidence</span>
+        <span><i class="dot" style="background:var(--red)"></i><span data-i18n="legend.high">High</span></span>
+        <span><i class="dot" style="background:var(--orange)"></i><span data-i18n="legend.mid">Medium</span></span>
+        <span><i class="dot" style="background:var(--yellow)"></i><span data-i18n="legend.low">Low</span></span>
+        <span><i class="dot" style="background:var(--green)"></i><span data-i18n="legend.confirmed">Confirmed</span></span>
+        <span><i class="zone-key"></i><span data-i18n="legend.zone">Area watched</span></span>
+      </div>
+      <div class="tools">
+        <label class="btn quiet sm"><span data-i18n="tools.load">Load alerts file</span><input type="file" id="fileInput" accept=".geojson,.json"></label>
+        <button class="btn quiet sm" id="downloadChecks" type="button" data-i18n="tools.checks">Download team checks</button>
+        <button class="btn quiet sm" id="downloadCsv" type="button" data-i18n="tools.download">Download accuracy table</button>
+        <button class="btn quiet sm" id="downloadTraining" type="button" data-i18n="tools.training">Download AI training file</button>
+      </div>
+      <p class="muted small" id="toolsNote" role="status"></p>
+      <div class="hist" id="histBox" hidden>
+        <h3 data-i18n="hist.title">Change sites found each year</h3>
+        <div id="histBars"></div>
+        <p class="muted small" data-i18n="hist.note"></p>
+      </div>
+      <div id="list"></div>
+    </aside>
+    <div class="map-wrap" dir="ltr">
+      <div id="map"></div>
+      <div class="compare-bar" id="compareBar">
+        <label><input type="checkbox" id="compareToggle"> <span data-i18n="cmp.toggle">Compare before and after</span></label>
+        <label class="cmp-side"><span data-i18n="cmp.left">Left side</span> <select id="leftLayer"></select></label>
+        <label class="cmp-side"><span data-i18n="cmp.right">Right side</span> <select id="rightLayer"></select></label>
+        <p class="cmp-help" id="cmpHelp"></p>
+      </div>
+      <div class="divider" id="divider"></div>
+      <div class="side-label" id="labelLeft"></div>
+      <div class="side-label" id="labelRight"></div>
+      <div class="slider-wrap" id="sliderWrap"><input type="range" id="compareSlider" min="0" max="100" value="50" aria-label="Compare"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REPORT ================= -->
+<section class="page" id="page-report">
+  <div class="page-head"><div class="wrap">
+    <h1 data-i18n="rep.title">Report damage in the desert</h1>
+    <p data-i18n="rep.lead"></p>
+  </div></div>
+  <div class="section"><div class="wrap">
+    <form id="repForm" class="form-grid" novalidate>
+      <div class="card">
+        <div class="step">
+          <h3 data-i18n="rep.s1">1. What did you see?</h3>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="kind" value="dump"><span data-i18n="rep.o.dump">Dumped waste</span></label>
+            <label class="choice"><input type="radio" name="kind" value="digging"><span data-i18n="rep.o.digging">Digging or sand removal</span></label>
+            <label class="choice"><input type="radio" name="kind" value="tracks"><span data-i18n="rep.o.tracks">Vehicle damage</span></label>
+            <label class="choice"><input type="radio" name="kind" value="other"><span data-i18n="rep.o.other">Something else</span></label>
+          </div>
+        </div>
+        <div class="step">
+          <h3 data-i18n="rep.s2">2. Where was it?</h3>
+          <p class="muted small" data-i18n="rep.mapHint"></p>
+          <div class="rep-map" dir="ltr"><div id="repMap"></div></div>
+          <div class="row">
+            <button class="btn quiet sm" type="button" id="useLoc" data-i18n="rep.useLoc">Use my location</button>
+            <span class="muted small" id="pinInfo"></span>
+          </div>
+          <label class="lbl" for="repPlace" data-i18n="rep.place">Nearest place or landmark (optional)</label>
+          <input type="text" id="repPlace" data-i18n-ph="rep.placePh">
+        </div>
+      </div>
+      <div class="card">
+        <div class="step">
+          <h3 data-i18n="rep.s3">3. Anything else?</h3>
+          <label class="lbl" for="repDate" data-i18n="rep.date">When did you see it?</label>
+          <input type="date" id="repDate">
+          <label class="lbl" for="repDetails" data-i18n="rep.details">Details (optional)</label>
+          <textarea id="repDetails" rows="3" data-i18n-ph="rep.detailsPh"></textarea>
+          <p class="muted small" style="margin-top:8px" data-i18n="rep.privacy"></p>
+        </div>
+        <button class="btn" type="submit" style="width:100%" data-i18n="rep.submit">Prepare my report</button>
+        <p class="err" id="repErr" role="alert"></p>
+      </div>
+    </form>
+    <div class="card ready" id="repReady" hidden>
+      <h2 data-i18n="rep.readyTitle">Your report is ready</h2>
+      <pre id="repText"></pre>
+      <div class="row">
+        <a class="btn" id="waLink" target="_blank" rel="noopener" href="#" hidden data-i18n="rep.sendWa">Send on WhatsApp</a>
+        <a class="btn" id="formLink" target="_blank" rel="noopener" href="#" hidden data-i18n="rep.sendForm">Send through the form</a>
+        <button class="btn quiet" type="button" id="copyBtn" data-i18n="rep.copy">Copy report</button>
+        <button class="btn quiet" type="button" id="againBtn" data-i18n="rep.another">Make another report</button>
+      </div>
+      <p class="muted small" style="margin-top:10px" id="repNote"></p>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================= GET ALERTS ================= -->
+<section class="page" id="page-alerts">
+  <div class="page-head"><div class="wrap">
+    <h1 data-i18n="al.title">Get alerts for your area</h1>
+    <p data-i18n="al.lead"></p>
+    <p class="chip" style="margin-top:12px" data-i18n="al.free"></p>
+  </div></div>
+  <div class="section"><div class="wrap grid g2">
+    <div class="card al-card">
+      <p class="muted small al-intro" data-i18n="al.intro"></p>
+      <div class="al-step">
+        <span class="al-num" aria-hidden="true">1</span>
+        <div class="al-body">
+          <h3 data-i18n="al.s1.t">Add the app to your home screen</h3>
+          <p class="small" data-i18n="al.s1.d"></p>
+          <button class="btn" type="button" id="installBtn" data-i18n="al.install">Add to home screen</button>
+          <p class="small ok-text" id="installedNote" hidden></p>
+          <div class="howto" id="installHow" hidden>
+            <p class="howto-title" data-i18n="al.howTitle"></p>
+            <p id="installHowMain"></p>
+            <details>
+              <summary data-i18n="al.otherDevices"></summary>
+              <ul id="installHowOther"></ul>
+            </details>
+          </div>
+          <p class="muted small al-note" data-i18n="al.s1.need"></p>
+        </div>
+      </div>
+      <div class="al-step">
+        <span class="al-num" aria-hidden="true">2</span>
+        <div class="al-body">
+          <h3 id="alAreasTitle" data-i18n="al.s2.t">Choose your areas</h3>
+          <p class="small" data-i18n="al.s2.d"></p>
+          <div class="choices areas" id="areaChoices" role="group" aria-labelledby="alAreasTitle"></div>
+          <p class="small al-note"><a href="#map" data-i18n="al.seeMap">See the areas outlined on the alert map</a></p>
+        </div>
+      </div>
+      <div class="al-step">
+        <span class="al-num" aria-hidden="true">3</span>
+        <div class="al-body">
+          <h3 data-i18n="al.s3.t">Turn on alerts</h3>
+          <p class="small" data-i18n="al.s3.d"></p>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" type="button" id="pushOn" data-i18n="al.on">Turn on alerts</button>
+            <button class="btn quiet" type="button" id="pushOff" hidden data-i18n="al.off">Turn off alerts</button>
+          </div>
+          <p class="small" id="pushStatus" style="margin-top:10px" role="status"></p>
+          <p class="err" id="pushErr" role="alert"></p>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 data-i18n="al.exampleTitle">What an alert looks like</h3>
+      <p class="muted small" style="margin:4px 0 12px" data-i18n="al.exampleNote"></p>
+      <div class="notif">
+        <img src="icons/icon-192.png" alt="" width="40" height="40">
+        <div>
+          <div class="notif-top"><b data-i18n="al.notifTitle"></b><span class="muted small" data-i18n="al.now"></span></div>
+          <p data-i18n="al.notifBody"></p>
+        </div>
+      </div>
+      <p class="small" style="margin-top:12px" data-i18n="al.tapNote"></p>
+      <h3 style="margin-top:22px" data-i18n="al.goodTitle">Good to know</h3>
+      <ul class="steps" style="margin-top:10px">
+        <li data-i18n="al.k1"></li>
+        <li data-i18n="al.k2"></li>
+        <li data-i18n="al.k3"></li>
+      </ul>
+      <h3 style="margin-top:22px" data-i18n="al.whoTitle">Who should join</h3>
+      <ul class="steps" style="margin-top:10px">
+        <li data-i18n="al.w1"></li>
+        <li data-i18n="al.w2"></li>
+        <li data-i18n="al.w3"></li>
+      </ul>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================= HOW IT WORKS ================= -->
+<section class="page" id="page-how">
+  <div class="page-head"><div class="wrap">
+    <h1 data-i18n="how.title">How Desert Sentinel works</h1>
+    <p data-i18n="how.lead"></p>
+  </div></div>
+  <div class="section"><div class="wrap">
+    <div class="grid g4">
+      <div class="card step-card"><span class="num">1</span><h3 data-i18n="how.1.t"></h3><p data-i18n="how.1.d"></p></div>
+      <div class="card step-card"><span class="num">2</span><h3 data-i18n="how.2.t"></h3><p data-i18n="how.2.d"></p></div>
+      <div class="card step-card"><span class="num">3</span><h3 data-i18n="how.3.t"></h3><p data-i18n="how.3.d"></p></div>
+      <div class="card step-card"><span class="num">4</span><h3 data-i18n="how.4.t"></h3><p data-i18n="how.4.d"></p></div>
+    </div>
+  </div></div>
+  <div class="section"><div class="wrap grid g2">
+    <div class="callout"><h3 data-i18n="how.limits.t"></h3><p class="muted" style="margin-top:8px" data-i18n="how.limits.d"></p></div>
+    <div class="callout"><h3 data-i18n="how.after.t"></h3>
+      <ul><li data-i18n="how.after.1"></li><li data-i18n="how.after.2"></li><li data-i18n="how.after.3"></li></ul></div>
+  </div></div>
+  <div class="section"><div class="wrap actions">
+    <a class="btn" href="#map" data-i18n="home.ctaMap">See the alert map</a>
+    <a class="btn secondary" href="#report" data-i18n="home.ctaReport">Report damage</a>
+  </div></div>
+</section>
+
+<!-- ================= ABOUT ================= -->
+<section class="page" id="page-about">
+  <div class="page-head"><div class="wrap">
+    <h1 data-i18n="ab.title">About Desert Sentinel</h1>
+    <p data-i18n="ab.lead"></p>
+  </div></div>
+  <div class="section"><div class="wrap grid g2">
+    <div class="card"><h3 data-i18n="ab.team">Team</h3><p style="margin-top:8px" data-i18n="ab.teamTodo"></p></div>
+    <div class="card"><h3 data-i18n="ab.privacy">Privacy</h3><p style="margin-top:8px" data-i18n="ab.privacyD"></p></div>
+    <div class="card"><h3 data-i18n="ab.sources">Sources</h3>
+      <ul class="steps" style="margin-top:8px">
+        <li><a target="_blank" rel="noopener" href="https://gulfnews.com/uae/environment/abu-dhabi-fines-company-dh150000-for-repeatedly-damaging-rare-desert-formations-1.500706311">Gulf News: Al Barqa fine</a></li>
+        <li><a target="_blank" rel="noopener" href="https://www.khaleejtimes.com/uae/abu-dhabi/dispose-of-your-waste-properly-or-face-fines-of-up-to-dh100000-in-uae">Khaleej Times: Al Dhafra Deserves campaign</a></li>
+      </ul>
+    </div>
+    <div class="card"><h3 data-i18n="ab.data">Data and tools</h3>
+      <ul class="steps" style="margin-top:8px" dir="ltr">
+        <li>Copernicus Sentinel-2 (European Union)</li>
+        <li>Google Earth Engine</li>
+        <li>Sentinel-2 cloudless by EOX IT Services (s2maps.eu)</li>
+        <li>Esri World Imagery and World Street Map, Leaflet</li>
+        <li>Natural Earth land outlines (public domain), through world-atlas</li>
+        <li>OneSignal (free app notifications)</li>
+      </ul>
+      <h3 style="margin-top:16px" data-i18n="ab.ai">AI tools used</h3>
+      <p style="margin-top:6px" dir="ltr">Claude (Anthropic)</p>
+      <p style="margin-top:14px"><a id="repoLink" target="_blank" rel="noopener" href="https://github.com/" data-i18n="ab.code">Source code on GitHub</a></p>
+    </div>
+  </div></div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span data-i18n="footer"></span>
+    <nav aria-label="Footer">
+      <a href="#map" data-i18n="nav.map">Alert map</a>
+      <a href="#report" data-i18n="nav.report">Report damage</a>
+      <a href="#alerts" data-i18n="nav.alerts">Get alerts</a>
+      <a href="#about" data-i18n="nav.about">About</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/globe.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
