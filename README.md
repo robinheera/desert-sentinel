@@ -41,14 +41,14 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 |---|---|---|
 | Satellite change detection (Sentinel-2, brightness + Bare Soil Index), towns, farms and buildings left out | `earth-engine/change_detection.js` | ✅ run on real images |
 | AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py` | 🚧 built, needs the team's labels |
-| One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Classify and notify wait for labels and OneSignal |
+| One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Notify is on (first alert sent 10 December). Classify waits for the team's labels |
 | Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` | ✅ run on real images |
 | Home page: turning globe, newest alert, km² watched, last satellite check | `#home` | ✅ |
 | Alert map with filters, watch-zone outlines (skipped areas in grey) and a before/after slider | `#map` | ✅ |
 | Inspector checks (Real / False alarm), with accuracy calculated live | `#map` | ✅ |
 | Share button and a direct link for every alert | `#map/<lat>,<lng>` | ✅ |
-| Resident damage reports pinned on a map | `#report` | 🚧 needs the team WhatsApp / form link |
-| Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` | 🚧 needs a OneSignal App ID |
+| Resident damage reports pinned on a map | `#report` | ✅ on: reports go to the team's Microsoft Form (tested 10 December) |
+| Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` | ✅ on: first alert reached a team phone on 10 December |
 | English / Arabic with one button (choice remembered) | all pages | ✅ |
 | Installs on a phone as an app, opens with a weak signal | `manifest.webmanifest`, service worker | ✅ |
 
@@ -99,7 +99,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 | Alerts checked against Google Earth historical imagery | In progress: 50 alerts chosen in advance by a fixed rule | `proof/alert-check-plan.md`, `proof/desert_sentinel_accuracy.csv` |
 | New change sites found since 2019 | **217** change sites (2020: 38, 2021: 38, 2022: 34, 2023: 16, 2024: 25, 2025: 26, 2026: 40), down from 1,263 with the towns and farm belt left out. Not yet checked | `data/history_summary.csv` |
 | Real Al Dhafra testers (with consent, no names) | Planned | `proof/` |
-| Live alert from a fresh satellite image, received as a notification | Planned (needs OneSignal) | `proof/` |
+| Live alert from a fresh satellite image, received as a notification | Done: an alert from the 10 December run reached a team phone and opened the map | `proof/alerts/` |
 | Partner letters or emails | To be added | `partnership/` |
 
 `data/checks.json` holds the same checks shown live on the website's home page and map.
@@ -131,7 +131,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 
 - No phone numbers and no SMS. Notifications use web push, and people only choose areas.
 - Published checks (`data/checks.json`) contain only the alert's location, verdict and type, with no names.
-- Damage reports go only to the team's own channel. They are never published on the map automatically.
+- Damage reports go only to the team's own Microsoft Form, which asks for no name or phone number. They are never published on the map automatically.
 - Tester videos are recorded only with consent, and no names are shown.
 
 ## Scalability and next steps
@@ -160,7 +160,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 ### 1. Website
 
 1. Turn on GitHub Pages for this repo (**Settings → Pages →** deploy from the `main` branch, root folder). The site appears at `https://robinheera.github.io/desert-sentinel/`.
-2. Fill in the settings at the top of `assets/app.js`: the team WhatsApp number and/or report form link (for the Report page) and the OneSignal App ID (for alerts). Until then, the site tells visitors these features are coming soon. The app can already be installed.
+2. The settings are at the top of `assets/app.js`: the report form link and an optional team WhatsApp number (for the Report page), and the OneSignal App ID (for alerts). The form link and the App ID are already filled in. If a setting is empty, the site tells visitors that the feature is coming soon.
 3. All English and Arabic text is in `assets/i18n.js`.
 
 Pages: `#home`, `#map`, `#report`, `#alerts`, `#how`, `#about`. A link like `#map/23.67120,53.65520` opens the map at the alert at that latitude and longitude. On the map you can also use **Load alerts file** to open any GeoJSON file.
@@ -215,8 +215,10 @@ This compares January–March of every year with the year before. On the map, ch
 ```bash
 export ONESIGNAL_APP_ID=your_app_id
 export ONESIGNAL_API_KEY=your_app_api_key
-python notify/send_alerts.py --dry-run   # preview
-python notify/send_alerts.py             # send
+python notify/send_alerts.py --dry-run      # preview
+python notify/send_alerts.py                # send new alerts
+python notify/send_alerts.py --first-send   # first time only: send the newest alert, mark older ones as sent
+python notify/send_alerts.py --resend       # send the newest alert again, for a recording or a demo
 ```
 
 On iPhone, notifications only work after the app is added to the home screen (iOS 16.4 or later) and opened from there. The Get alerts page explains this in both languages.
@@ -255,7 +257,7 @@ data/
   history.geojson                  past change sites from the look-back
   history_summary.csv              sites and area per year and zone
 
-proof/                             detection runs, run log, check plan, screenshots, site images (accuracy table and tester videos next)
+proof/                             detection runs, run log, check plan, screenshot, site images, first alert video (accuracy table and tester videos next)
 partnership/                       letters or emails from Al Dhafra partners
 ```
 
