@@ -19,6 +19,8 @@ Run:
   python notify/send_alerts.py --dry-run       # print what would be sent
   python notify/send_alerts.py --first-send    # first time only: send just the newest alert,
                                                # and mark the older ones as already sent
+  python notify/send_alerts.py --resend        # send the newest alert again (for a recording or a
+                                               # demo); it goes to everyone who chose that area
 
 Uses only the Python standard library.
 """
@@ -186,8 +188,42 @@ def send_new_alerts(dry_run=False, min_confidence=MIN_CONFIDENCE, first_send=Fal
     return count
 
 
+def resend_newest(dry_run=False, min_confidence=MIN_CONFIDENCE):
+    """Send the newest alert again, whether or not it was sent before. For screen recordings
+    and live demos. It goes to everyone who chose that area or "All areas", so use it while
+    only team phones are signed up, or tell your subscribers first. sent_alerts.json is not changed."""
+    app_id = os.environ.get("ONESIGNAL_APP_ID", "")
+    api_key = os.environ.get("ONESIGNAL_API_KEY", "")
+    if not dry_run and not (app_id and api_key):
+        print("Notifications not set up (ONESIGNAL_APP_ID, ONESIGNAL_API_KEY). Skipping.")
+        return 0
+    if not ALERTS_FILE.exists():
+        print(f"No alerts file at {ALERTS_FILE}. Run the detection first.")
+        return 0
+    features = [f for f in json.loads(ALERTS_FILE.read_text(encoding="utf-8")).get("features", [])
+                if "lat" in f.get("properties", {}) and "lon" in f.get("properties", {})
+                and float(f["properties"].get("confidence", 0)) >= min_confidence]
+    if not features:
+        print("No alert to send.")
+        return 0
+    props = max(features, key=newest_first)["properties"]
+    body = build_notification(props, app_id or "YOUR-APP-ID", website_url())
+    where = f"{props.get('zone') or 'Al Dhafra'}, about {int(round(float(props.get('area_m2', 0)))):,} m2 ({alert_id(props)})"
+    if dry_run:
+        print(json.dumps({k: body[k] for k in ("headings", "contents", "filters", "url")}, ensure_ascii=False, indent=2), "\n")
+        print(f"Would send again: {where}.")
+        return 1
+    if send(api_key, body):
+        print(f"Sent again: {where}. It went to everyone who chose that area or All areas.")
+        return 1
+    return 0
+
+
 def main():
-    send_new_alerts(dry_run="--dry-run" in sys.argv, first_send="--first-send" in sys.argv)
+    if "--resend" in sys.argv:
+        resend_newest(dry_run="--dry-run" in sys.argv)
+    else:
+        send_new_alerts(dry_run="--dry-run" in sys.argv, first_send="--first-send" in sys.argv)
 
 
 if __name__ == "__main__":
