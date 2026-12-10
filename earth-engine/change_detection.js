@@ -28,6 +28,21 @@ var zones = ee.FeatureCollection([
   // , ee.Feature(ee.Geometry.Rectangle([WEST, SOUTH, EAST, NORTH]), {zone: 'Al Barqa area'})
 ]);
 
+// Places inside the zones that are NOT watched: the towns and the farm belt, where the ground
+// changes for normal reasons (new houses, farm work). Points are [longitude, latitude].
+// The same list is in pipeline/config.json (skip_areas): the website shows these areas in grey
+// and leaves them out of the km² watched, and the automatic pipeline skips them too.
+var skipAreas = ee.FeatureCollection([
+  ee.Feature(ee.Geometry.Polygon([[[53.6795, 23.62], [53.6795, 23.651], [53.6828, 23.652], [53.6828, 23.673], [53.6798, 23.704], [53.685, 23.7055], [53.69, 23.6915], [53.69, 23.708], [53.7015, 23.708], [53.7015, 23.6915], [53.7105, 23.6915], [53.714, 23.6865], [53.7165, 23.6775], [53.726, 23.6795], [53.7545, 23.6745], [53.755, 23.652], [53.742, 23.651], [53.742, 23.62]]]),
+             {name: 'Madinat Zayed town'}),
+  ee.Feature(ee.Geometry.Polygon([[[53.62, 23.6675], [53.636, 23.6675], [53.654, 23.669], [53.674, 23.669], [53.6795, 23.663], [53.6795, 23.6425], [53.653, 23.6425], [53.6375, 23.64], [53.6375, 23.62], [53.62, 23.62]]]),
+             {name: 'Madinat Zayed west housing and farms'}),
+  ee.Feature(ee.Geometry.Polygon([[[53.7, 23.17], [53.9, 23.17], [53.9, 23.10569], [53.8825, 23.10569], [53.87062, 23.10632], [53.86125, 23.11318], [53.835, 23.10881], [53.825, 23.10757], [53.82, 23.09508], [53.7825, 23.09508], [53.78, 23.10507], [53.765, 23.10507], [53.74125, 23.10007], [53.7, 23.09882]]]),
+             {name: 'Liwa farm belt'}),
+  ee.Feature(ee.Geometry.Polygon([[[53.75125, 23.09508], [53.77375, 23.09508], [53.77375, 23.08259], [53.75125, 23.08259]]]),
+             {name: 'Liwa desert camp'})
+]);
+
 
 // ---------------------------------------------------------------------
 // 2. SETTINGS
@@ -103,7 +118,8 @@ function builtChance(start, end) {
   return ee.Image(ee.Algorithms.If(col.size().gt(0), col.mean(), ee.Image.constant(0).rename('built'))).unmask(0);
 }
 var buildings = builtChance(BEFORE_START, BEFORE_END).max(builtChance(AFTER_START, AFTER_END)).gte(BUILT_MIN);
-var skip = plants.or(notDesert).or(buildings)
+var inSkipArea = ee.Image(0).paint(skipAreas, 1);                 // the towns and farm belt listed above
+var skip = plants.or(notDesert).or(buildings).or(inSkipArea)
   .reproject({crs: CRS, scale: SCALE})
   .focalMax({radius: SKIP_EDGE_M, units: 'meters'});
 
@@ -226,6 +242,7 @@ Map.centerObject(zones, 11);
 Map.addLayer(before, rgb, 'Before (' + BEFORE_START.slice(0, 4) + ')', false);
 Map.addLayer(after, rgb, 'After (' + AFTER_START.slice(0, 4) + ')');
 Map.addLayer(skip.selfMask().clip(zones), {palette: ['00c853'], opacity: 0.35}, 'Skipped: farms, trees, town', false);
+Map.addLayer(skipAreas.style({color: 'ffffff', fillColor: '00000040', width: 1}), {}, 'Skip areas (not watched)');
 Map.addLayer(candidates, {palette: ['ff0000']}, 'Changed patches');
 Map.addLayer(alerts.style({color: 'ffff00', fillColor: '00000000', width: 2}), {}, 'Alerts');
 Map.addLayer(zones.style({color: '00ffff', fillColor: '00000000'}), {}, 'Watch zones');

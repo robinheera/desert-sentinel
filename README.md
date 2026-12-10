@@ -4,10 +4,15 @@
 
 Built for the **Tatweer Hackathon, Edition 2, Track 1: Environment**.
 
+🌐 **Live site:** https://robinheera.github.io/desert-sentinel/
+
+🗺️ **Jump straight to the alert map:** https://robinheera.github.io/desert-sentinel/#map
+
+---
 
 ## Summary
 
-Desert Sentinel compares free Sentinel-2 satellite images of chosen Al Dhafra zones and flags places in the open desert where the ground has changed sharply: new dumps, pits and vehicle track networks. Towns and farms are left out, because they change for normal reasons. A classifier, trained on the team's checks, will sort each change by type and drop changes caused by moving sand. Inspectors then get an alert with the location, size and a before-and-after view. Residents can report damage, landowners can get alerts for their own area, and the website works in English and Arabic and can be installed on a phone as a webapp.
+Desert Sentinel compares free Sentinel-2 satellite images of chosen Al Dhafra zones and flags places in the open desert where the ground has changed sharply: new dumps, pits and vehicle track networks. Towns, farm plots and buildings are left out, because they change for normal reasons. A classifier, trained on the team's checks, will sort each change by type and drop changes caused by moving sand. Inspectors then get an alert with the location, size and a before-and-after view. Residents can report damage, landowners can get alerts for their own area, and the website works in English and Arabic and can be installed on a phone as a web app.
 
 ---
 
@@ -32,27 +37,27 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 
 ## Features
 
-| Feature | Where |
-|---|---|
-| Satellite change detection (Sentinel-2, brightness + Bare Soil Index), towns and farms left out | `earth-engine/change_detection.js` |
-| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py` |
-| One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` |
-| Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` |
-| Home page: turning globe, newest alert, km² watched, last satellite check | `#home` |
-| Alert map with filters, watch-zone outlines and a before/after slider | `#map` |
-| Inspector checks (Real / False alarm), with accuracy calculated live | `#map` |
-| Share button and a direct link for every alert | `#map/<lat>,<lng>` |
-| Resident damage reports pinned on a map | `#report` |
-| Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` |
-| English / Arabic with one button (choice remembered) | all pages |
-| Installs on a phone as a web app | `manifest.webmanifest`, service worker |
+| Feature | Where | Status |
+|---|---|---|
+| Satellite change detection (Sentinel-2, brightness + Bare Soil Index), towns, farms and buildings left out | `earth-engine/change_detection.js` | ✅ run on real images |
+| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py` | 🚧 built, needs the team's labels |
+| One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Classify and notify wait for labels and OneSignal |
+| Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` | ✅ run on real images |
+| Home page: turning globe, newest alert, km² watched, last satellite check | `#home` | ✅ |
+| Alert map with filters, watch-zone outlines (skipped areas in grey) and a before/after slider | `#map` | ✅ |
+| Inspector checks (Real / False alarm), with accuracy calculated live | `#map` | ✅ |
+| Share button and a direct link for every alert | `#map/<lat>,<lng>` | ✅ |
+| Resident damage reports pinned on a map | `#report` | 🚧 needs the team WhatsApp / form link |
+| Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` | 🚧 needs a OneSignal App ID |
+| English / Arabic with one button (choice remembered) | all pages | ✅ |
+| Installs on a phone as an app, opens with a weak signal | `manifest.webmanifest`, service worker | ✅ |
 
 ---
 
 ## How it works
 
-1. **Compare.** Earth Engine builds cloud-free "before" and "after" Sentinel-2 images of each watch zone (by default, the last 45 days against the 90 days before).
-2. **Find changes.** It measures the change in brightness and in the Bare Soil Index and keeps patches of at least 8 pixels (about 800 m²). It skips farms, trees, buildings and towns, because those change for normal reasons: plant cover from the images, the ESA WorldCover and Dynamic World land maps, and **skip areas** (the towns and the farm belt) listed in `pipeline/config.json`. The map shows the skip areas in grey.
+1. **Compare.** Earth Engine builds cloud-free "before" and "after" Sentinel-2 images of each watch zone (by default, the last 45 days against the same 45 days a year earlier, so the sun angle and season match and dune shadows don't show up as change).
+2. **Find changes.** It measures the change in brightness and in the Bare Soil Index and keeps patches of at least 8 pixels (about 800 m²). It skips farms, trees and buildings, because those change for normal reasons, using plant cover from the images and the ESA WorldCover and Dynamic World land maps. It also leaves out the towns, the farm belt and a desert camp (the skip areas in `pipeline/config.json`, grey on the map): 305 of the 338 earlier alerts were inside them, mostly new houses and farm work.
 3. **Classify.** Once the team has labelled enough alerts on the website, a random forest decides whether each patch is **dumped waste**, **digging** or **vehicle tracks**, and drops patches that are only **moving sand**. Until then, alerts show as "Not yet classified".
 4. **Publish.** Only new alerts are added to `data/alerts.geojson`, each with the date it was first seen. The website shows them on the map right away.
 5. **Notify.** Each new alert is sent as a free web-push notification only to people who chose that area. Tapping it opens the map at that alert.
@@ -65,7 +70,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 1. **Home** (`#home`): see the newest alert on the globe, the km² being watched and the date of the last satellite check.
 2. **Alert map** (`#map`): open any alert and drag the **before/after slider**. Use the Google Earth link to see older imagery of the same spot.
 3. **Past years**: switch the map to *Past years* to see new change sites every year since 2019.
-4. **Checks**: see which alerts the team confirmed and the accuracy so far.
+4. **Checks**: mark an alert Real or False alarm and the accuracy updates at once. The team's published checks show here once they are added to `data/checks.json`.
 5. **Report** (`#report`): pin a piece of damage on the map and send it.
 6. **Get alerts** (`#alerts`): choose an area and turn on notifications.
 7. Press the language button to switch the whole site to **Arabic**.
@@ -74,7 +79,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 
 ## Testable claims
 
-- **It finds damage at truckload scale.** Any new change of about 800 m² or more (8 Sentinel-2 pixels) in the watched desert becomes an alert.
+- **It finds damage at truckload scale.** Any new change of about 800 m² or more (8 Sentinel-2 pixels) in the open desert of a watch zone becomes an alert.
 - **Every alert explains itself.** Each one has a location, size, the dates of the images compared and a before/after view. Its type is added once the classifier is trained.
 - **Anyone can check the accuracy.** The team's checks are published in `data/checks.json` and shown on the website.
 - **It costs nothing to run.** Sentinel-2 data, Earth Engine (non-commercial use), GitHub Pages and OneSignal's web push are all free.
@@ -88,9 +93,11 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 | What | Result | File |
 |---|---|---|
 | Area watched | **224 km²** of open desert across **2** zones (towns and farm belt left out) | `pipeline/config.json` |
-| Earth Engine detection runs | 278 → 264 → 263 changes as farms and buildings were filtered out; skip areas added next | `proof/detection-runs.md` |
-| Alerts checked against Google Earth historical imagery | In progress | `proof/desert_sentinel_accuracy.csv` |
-| New change sites found since 2019 | Look-back not run yet | `data/history_summary.csv` |
+| Detection runs | Earth Engine: 278 → 264 → 263 changes as farms and buildings were filtered out. Most of the rest were new houses and farm edges, so the towns and farm belt are now left out | `proof/detection-runs.md` |
+| Alerts on the map | **58** in the open desert: 33 kept from earlier runs and 25 new from the pipeline's second run. The 305 earlier alerts inside the towns and farm belt were removed | `data/alerts.geojson` |
+| Before and after images of 3 clear sites | Done | `proof/sites/` |
+| Alerts checked against Google Earth historical imagery | In progress: 50 alerts chosen in advance by a fixed rule | `proof/alert-check-plan.md`, `proof/desert_sentinel_accuracy.csv` |
+| New change sites found since 2019 | **217** change sites (2020: 38, 2021: 38, 2022: 34, 2023: 16, 2024: 25, 2025: 26, 2026: 40), down from 1,263 with the towns and farm belt left out. Not yet checked | `data/history_summary.csv` |
 | Real Al Dhafra testers (with consent, no names) | Planned | `proof/` |
 | Live alert from a fresh satellite image, received as a notification | Planned (needs OneSignal) | `proof/` |
 | Partner letters or emails | To be added | `partnership/` |
@@ -115,6 +122,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 
 - Sentinel-2 pixels are about 10 m across, so it finds truckload dumps, pits and track networks, not single bottles or bags.
 - Moving sand can look like change. The classifier and inspector feedback reduce these false alarms, but don't remove all of them.
+- The towns and the farm belt are not watched, so damage inside them isn't flagged.
 - Clouds and dust can delay a fresh image of a zone.
 - Accuracy depends on how many alerts the team has labelled. The published figure is only as strong as the checks behind it.
 - An alert means "go and look", not proof of a violation. An inspector still has to confirm it on the ground.
@@ -152,7 +160,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 ### 1. Website
 
 1. Turn on GitHub Pages for this repo (**Settings → Pages →** deploy from the `main` branch, root folder). The site appears at `https://robinheera.github.io/desert-sentinel/`.
-2. Fill in the settings at the top of `assets/app.js`: the team WhatsApp number and/or report form link (for the Report page) and the OneSignal App ID (for alerts). Until then, the site tells visitors these features are coming soon.
+2. Fill in the settings at the top of `assets/app.js`: the team WhatsApp number and/or report form link (for the Report page) and the OneSignal App ID (for alerts). Until then, the site tells visitors these features are coming soon. The app can already be installed.
 3. All English and Arabic text is in `assets/i18n.js`.
 
 Pages: `#home`, `#map`, `#report`, `#alerts`, `#how`, `#about`. A link like `#map/23.67120,53.65520` opens the map at the alert at that latitude and longitude. On the map you can also use **Load alerts file** to open any GeoJSON file.
@@ -167,13 +175,13 @@ python pipeline/run_detection.py
 git add data/alerts.geojson && git commit -m "New alerts" && git push
 ```
 
-Zones, skip areas, time windows and thresholds are in `pipeline/config.json`. The website reads the same file to draw the watch zones and the grey skip areas, and to add up the km² watched.
+Zones, skip areas, time windows and thresholds are in `pipeline/config.json`. The website reads the same file to draw the watch zones and skip areas and to add up the km² watched.
 
 ### 3. Earth Engine script (manual alternative)
 
 1. Sign in at https://code.earthengine.google.com (free for non-commercial use).
 2. Paste `earth-engine/change_detection.js` into a new script and press **Run**.
-3. Adjust the watch zones, skip areas and thresholds at the top of the script (keep the skip areas the same as in `pipeline/config.json`).
+3. Adjust the watch zones, skip areas and thresholds at the top of the script.
 4. In the **Tasks** tab, run the alerts export, then download `alerts.geojson` from Google Drive into `data/`.
 5. Optional: section 9 prints before/after images for each zone and the text for `data/overlays.json`, which powers the compare slider. Section 6 can also make training labels.
 
@@ -242,12 +250,12 @@ notify/
 data/
   alerts.geojson                   current alerts
   overlays.json, *.png             before/after zone images for the compare slider
-  training.geojson                 labelled alerts for the classifier
+  training.geojson                 labelled alerts for the classifier (added after our checks)
   checks.json                      the team's published checks
   history.geojson                  past change sites from the look-back
   history_summary.csv              sites and area per year and zone
 
-proof/                             detection runs, accuracy table, tester videos, screenshots
+proof/                             detection runs, run log, check plan, screenshots, site images (accuracy table and tester videos next)
 partnership/                       letters or emails from Al Dhafra partners
 ```
 

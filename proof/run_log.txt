@@ -69,3 +69,75 @@ No data/training.geojson yet, so alerts stay unclassified.
 Running the analysis in Earth Engine (this can take a minute)...
 77 change patches found, 74 new alert(s) added to desert-sentinel\data\alerts.geojson.
 Done. Commit and push data/alerts.geojson to update the website.
+
+3. Look-back to 2019, run on 10 December 2026 (towns and farm belt left out)
+
+desert-sentinel>python pipeline/lookback.py
+Preparing the AI classifier...
+No data/training.geojson yet, so alerts stay unclassified.
+
+Comparing 2019 with 2020...
+  25 clear images between 2019-01-01 and 2019-04-01
+  23 clear images between 2020-01-01 and 2020-04-01
+Running the analysis in Earth Engine (this can take a minute)...
+  38 change site(s) found.
+
+Comparing 2020 with 2021...
+  23 clear images between 2020-01-01 and 2020-04-01
+  31 clear images between 2021-01-01 and 2021-04-01
+Running the analysis in Earth Engine (this can take a minute)...
+  38 change site(s) found.
+
+Comparing 2021 with 2022...
+  31 clear images between 2021-01-01 and 2021-04-01
+  29 clear images between 2022-01-01 and 2022-04-01
+Running the analysis in Earth Engine (this can take a minute)...
+  34 change site(s) found.
+
+Comparing 2022 with 2023...
+  29 clear images between 2022-01-01 and 2022-04-01
+  19 clear images between 2023-01-01 and 2023-04-01
+Running the analysis in Earth Engine (this can take a minute)...
+  16 change site(s) found.
+
+Comparing 2023 with 2024...
+  19 clear images between 2023-01-01 and 2023-04-01
+  14 clear images between 2024-01-01 and 2024-04-01
+Running the analysis in Earth Engine (this can take a minute)...
+  25 change site(s) found.
+
+Comparing 2024 with 2025...
+  14 clear images between 2024-01-01 and 2024-04-01
+  19 clear images between 2025-01-01 and 2025-04-01
+Running the analysis in Earth Engine (this can take a minute)...
+  26 change site(s) found.
+
+Comparing 2025 with 2026...
+  19 clear images between 2025-01-01 and 2025-04-01
+  23 clear images between 2026-01-01 and 2026-04-01
+Running the analysis in Earth Engine (this can take a minute)...
+  40 change site(s) found.
+
+217 change sites from 2019 to 2026.
+  2020: 38
+  2021: 38
+  2022: 34
+  2023: 16
+  2024: 25
+  2025: 26
+  2026: 40
+Saved desert-sentinel\data\history.geojson and desert-sentinel\data\history_summary.csv.
+Next: open the website's alert map, choose 'Past years', and check alerts against Google Earth's historical images (Real or False alarm) to get your accuracy figure.
+
+4. Latest alerts, run on 10 December 2026 (towns and farm belt left out, compared with the same weeks last year)
+
+desert-sentinel>python pipeline/run_detection.py --no-alerts
+Building before and after images...
+No data/training.geojson yet, so alerts stay unclassified.
+  18 clear images between 2025-10-26 and 2025-12-10
+  15 clear images between 2026-10-26 and 2026-12-10
+Running the analysis in Earth Engine (this can take a minute)...
+  Removed 305 earlier alert(s) inside the skip areas (towns and farm belt).
+45 change patches found, 25 new alert(s) added to desert-sentinel\data\alerts.geojson.
+  New alerts by type: unclassified: 25
+Done. Commit and push data/alerts.geojson to update the website.

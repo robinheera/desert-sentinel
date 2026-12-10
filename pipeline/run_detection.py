@@ -2,8 +2,9 @@
 
 One command does the whole job:
   1. downloads nothing: Google Earth Engine does the image work in the cloud
-  2. compares the last few weeks of Sentinel-2 images with the months before
-  3. finds patches where the ground changed sharply (dumping, digging, tracks)
+  2. compares the last few weeks of Sentinel-2 images with the same weeks last year
+  3. finds patches where the ground changed sharply (dumping, digging, tracks),
+     leaving out farms, buildings and the skip areas (towns and farm belt)
   4. sorts them with the AI classifier trained on your labelled points
   5. adds new alerts to data/alerts.geojson (the website reads this file)
   6. sends a free app notification for each new alert
@@ -28,9 +29,11 @@ Run:
   python pipeline/run_detection.py --no-alerts  # detect only
 """
 
+import collections
 import datetime as dt
 import importlib.util
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -52,8 +55,14 @@ INPUT_BANDS = BANDS + ["dBRIGHT", "dBSI"]
 def date_windows(today):
     after_end = today
     after_start = today - dt.timedelta(days=CONFIG["after_days"])
-    before_end = after_start - dt.timedelta(days=CONFIG["before_gap_days"])
-    before_start = before_end - dt.timedelta(days=CONFIG["before_days"])
+    if CONFIG.get("compare_with_last_year", False):
+        # The same days one year earlier: the sun is at the same height, so dune shadows and
+        # seasonal haze look the same in both images and don't show up as change.
+        before_start = after_start - dt.timedelta(days=365)
+        before_end = after_end - dt.timedelta(days=365)
+    else:
+        before_end = after_start - dt.timedelta(days=CONFIG["before_gap_days"])
+        before_start = before_end - dt.timedelta(days=CONFIG["before_days"])
     return [d.isoformat() for d in (before_start, before_end, after_start, after_end)]
 
 
@@ -117,11 +126,21 @@ def built_chance(zones, start, end):
                                      ee.Image.constant(0).rename("built"))).unmask(0)
 
 
+def skip_area_image():
+    """1 inside the skip areas from config.json (towns and farm belt, not watched), else 0."""
+    feats = [ee.Feature(ee.Geometry.Polygon([a["polygon"]]), {"name": a.get("name", "")})
+             for a in CONFIG.get("skip_areas", []) if len(a.get("polygon", [])) >= 3]
+    if not feats:
+        return ee.Image(0)
+    return ee.Image(0).paint(ee.FeatureCollection(feats), 1)
+
+
 def desert_only(zones, period, before, after):
     """1 where the ground is open desert: no plants in either image (farms, trees), not farmland,
-    town or water on the ESA WorldCover 2021 map, and no buildings on Dynamic World in either
-    period (this catches houses built since 2021), with a small edge around them. Those places
-    change for normal reasons (crops, new houses) and would only give false alarms."""
+    town or water on the ESA WorldCover 2021 map, no buildings on Dynamic World in either
+    period (this catches houses built since 2021), and outside the skip areas in config.json,
+    with a small edge around them. Those places change for normal reasons (crops, new houses)
+    and would only give false alarms."""
     b_start, b_end, a_start, a_end = period
     ndvi_max = CONFIG.get("ndvi_max", 0.2)
     plants = (before.normalizedDifference(["B8", "B4"]).gt(ndvi_max)
@@ -130,7 +149,7 @@ def desert_only(zones, period, before, after):
     not_desert = cover.remap([20, 30, 60], [0, 0, 0], 1)   # keep shrubland, grassland, bare ground
     buildings = (built_chance(zones, b_start, b_end).max(built_chance(zones, a_start, a_end))
                  .gte(CONFIG.get("built_min", 0.5)))
-    skip = (plants.Or(not_desert).Or(buildings)
+    skip = (plants.Or(not_desert).Or(buildings).Or(skip_area_image())
             .reproject(crs=CONFIG["crs"], scale=CONFIG["scale"])
             .focalMax(radius=CONFIG.get("skip_edge_m", 20), units="meters"))
     return skip.Not()
@@ -288,12 +307,50 @@ def alert_key(props):
     return f"{float(props['lat']):.4f},{float(props['lon']):.4f}"
 
 
+SAME_PLACE_M = 20   # a patch this close to an earlier alert is the same place seen again
+
+
+def same_place(p, q):
+    """True if two alerts' centres are within SAME_PLACE_M metres. Each run's images differ
+    a little, so the same patch can come back with its centre moved by a few metres."""
+    dy = (float(p["lat"]) - float(q["lat"])) * 110574
+    dx = (float(p["lon"]) - float(q["lon"])) * 111320 * math.cos(math.radians(float(p["lat"])))
+    return dx * dx + dy * dy <= SAME_PLACE_M * SAME_PLACE_M
+
+
+def point_in_polygon(x, y, poly):
+    """True if the point (lon x, lat y) is inside the polygon (a list of [lon, lat])."""
+    inside = False
+    for i in range(len(poly)):
+        x1, y1 = poly[i][0], poly[i][1]
+        x2, y2 = poly[(i + 1) % len(poly)][0], poly[(i + 1) % len(poly)][1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
+def in_skip_area(props):
+    """True if an alert's centre is inside one of the skip areas in config.json."""
+    try:
+        x, y = float(props["lon"]), float(props["lat"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return any(len(a.get("polygon", [])) >= 3 and point_in_polygon(x, y, a["polygon"])
+               for a in CONFIG.get("skip_areas", []))
+
+
 def merge(new_features, today):
-    """Keep earlier alerts, add only new ones, and mark when each was first seen."""
+    """Keep earlier alerts, add only new places, and mark when each was first seen.
+    Earlier alerts inside the skip areas are removed, so the map matches the current settings."""
     existing = []
     if ALERTS_FILE.exists():
         existing = json.loads(ALERTS_FILE.read_text(encoding="utf-8")).get("features", [])
+    kept = [f for f in existing if not in_skip_area(f.get("properties") or {})]
+    if len(kept) < len(existing):
+        print(f"  Removed {len(existing) - len(kept)} earlier alert(s) inside the skip areas (towns and farm belt).")
+    existing = kept
     known = {alert_key(f["properties"]) for f in existing if "lat" in f.get("properties", {})}
+    places = [f["properties"] for f in existing if "lat" in f.get("properties", {}) and "lon" in f["properties"]]
 
     added = []
     for f in new_features:
@@ -301,12 +358,13 @@ def merge(new_features, today):
         if "lat" not in props or "lon" not in props:
             continue
         key = alert_key(props)
-        if key in known:
+        if key in known or in_skip_area(props) or any(same_place(props, q) for q in places):
             continue
         props["first_seen"] = today.isoformat()
         f.pop("id", None)
         added.append(f)
         known.add(key)
+        places.append(props)
 
     ALERTS_FILE.parent.mkdir(exist_ok=True)
     # last_check tells the website when the desert was last checked, even when nothing new was found
@@ -323,6 +381,9 @@ def main():
     features = detect(today)
     added = merge(features, today)
     print(f"{len(features)} change patches found, {len(added)} new alert(s) added to {ALERTS_FILE}.")
+    if added:
+        kinds = collections.Counter(f["properties"].get("class_name") or "unclassified" for f in added)
+        print("  New alerts by type: " + ", ".join(f"{k}: {v}" for k, v in sorted(kinds.items())))
 
     if "--no-alerts" not in sys.argv and added:
         spec = importlib.util.spec_from_file_location("send_alerts", ROOT / "notify" / "send_alerts.py")
