@@ -6,7 +6,7 @@
   var CONFIG = {
     WHATSAPP_NUMBER: '',       // team WhatsApp in international format, digits only, e.g. 9715XXXXXXXX
     REPORT_FORM_URL: '',       // optional Google Form link for reports
-    ONESIGNAL_APP_ID: '',      // free app notifications: App ID from onesignal.com (see README)
+    ONESIGNAL_APP_ID: '81b433cb-94d4-4728-a0cc-7136024d6bb4',      // free app notifications: App ID from onesignal.com (see README)
     ZONES: ['Madinat Zayed outskirts', 'Liwa edge']
   };
   // ----------------------------------------------------------
