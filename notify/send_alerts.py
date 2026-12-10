@@ -15,8 +15,10 @@ Setup (one time):
   4. Put your website address in pipeline/config.json ("website_url").
 
 Run:
-  python notify/send_alerts.py            # send new alerts
-  python notify/send_alerts.py --dry-run  # print what would be sent
+  python notify/send_alerts.py                 # send new alerts
+  python notify/send_alerts.py --dry-run       # print what would be sent
+  python notify/send_alerts.py --first-send    # first time only: send just the newest alert,
+                                               # and mark the older ones as already sent
 
 Uses only the Python standard library.
 """
@@ -111,8 +113,15 @@ def send(api_key, body):
     return True
 
 
-def send_new_alerts(dry_run=False, min_confidence=MIN_CONFIDENCE):
+def newest_first(feature):
+    props = feature.get("properties", {})
+    return (str(props.get("first_seen") or ""), float(props.get("confidence", 0)))
+
+
+def send_new_alerts(dry_run=False, min_confidence=MIN_CONFIDENCE, first_send=False):
     """Notify about every alert in data/alerts.geojson that has not been sent yet.
+    With first_send, only the newest unsent alert is sent, and every alert already in the
+    file is marked as sent, so people who sign up later never get a pile of old alerts.
     Returns the number of alerts sent (or printed in dry-run mode)."""
     app_id = os.environ.get("ONESIGNAL_APP_ID", "")
     api_key = os.environ.get("ONESIGNAL_API_KEY", "")
@@ -126,6 +135,32 @@ def send_new_alerts(dry_run=False, min_confidence=MIN_CONFIDENCE):
     site = website_url()
     features = json.loads(ALERTS_FILE.read_text(encoding="utf-8")).get("features", [])
     sent = set(json.loads(SENT_FILE.read_text())) if SENT_FILE.exists() else set()
+
+    if first_send:
+        todo = [f for f in features if "lat" in f.get("properties", {}) and "lon" in f.get("properties", {})
+                and float(f["properties"].get("confidence", 0)) >= min_confidence
+                and alert_id(f["properties"]) not in sent]
+        newest = max(todo, key=newest_first) if todo else None
+        older = {alert_id(f["properties"]) for f in features
+                 if "lat" in f.get("properties", {}) and "lon" in f.get("properties", {})} - sent
+        if newest is not None:
+            older.discard(alert_id(newest["properties"]))
+        count = 0
+        if newest is not None:
+            body = build_notification(newest["properties"], app_id or "YOUR-APP-ID", site)
+            if dry_run:
+                print(json.dumps({k: body[k] for k in ("headings", "contents", "filters", "url")}, ensure_ascii=False, indent=2), "\n")
+                count = 1
+            elif send(api_key, body):
+                sent.add(alert_id(newest["properties"]))
+                count = 1
+        if dry_run:
+            print(f"{count} alert(s) would be sent. {len(older)} older alert(s) would be marked as already sent.")
+            return count
+        sent |= older
+        SENT_FILE.write_text(json.dumps(sorted(sent), indent=2))
+        print(f"{count} alert(s) sent. {len(older)} older alert(s) marked as already sent, so they are never sent later.")
+        return count
 
     count = 0
     for feature in features:
@@ -152,7 +187,7 @@ def send_new_alerts(dry_run=False, min_confidence=MIN_CONFIDENCE):
 
 
 def main():
-    send_new_alerts(dry_run="--dry-run" in sys.argv)
+    send_new_alerts(dry_run="--dry-run" in sys.argv, first_send="--first-send" in sys.argv)
 
 
 if __name__ == "__main__":
