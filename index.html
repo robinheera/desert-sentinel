@@ -225,17 +225,22 @@
       <div id="list"></div>
     </aside>
     <div class="map-wrap" dir="ltr">
-      <div id="map"></div>
+      <div class="map-box">
+        <div id="map"></div>
+        <div class="divider" id="divider"></div>
+        <div class="side-label" id="labelLeft"></div>
+        <div class="side-label" id="labelRight"></div>
+        <div class="slider-wrap" id="sliderWrap"><input type="range" id="compareSlider" min="0" max="100" value="50" aria-label="Compare"></div>
+      </div>
+      <!-- on wide screens this bar floats over the map; on phones and tablets it sits under the map -->
       <div class="compare-bar" id="compareBar">
-        <label><input type="checkbox" id="compareToggle"> <span data-i18n="cmp.toggle">Compare before and after</span></label>
+        <label class="cmp-toggle"><input type="checkbox" id="compareToggle"> <span data-i18n="cmp.toggle">Compare before and after</span></label>
         <label class="cmp-side"><span data-i18n="cmp.left">Left side</span> <select id="leftLayer"></select></label>
         <label class="cmp-side"><span data-i18n="cmp.right">Right side</span> <select id="rightLayer"></select></label>
         <p class="cmp-help" id="cmpHelp"></p>
       </div>
-      <div class="divider" id="divider"></div>
-      <div class="side-label" id="labelLeft"></div>
-      <div class="side-label" id="labelRight"></div>
-      <div class="slider-wrap" id="sliderWrap"><input type="range" id="compareSlider" min="0" max="100" value="50" aria-label="Compare"></div>
+      <!-- phones and tablets: the map's image credits move here, so they never cover the slider -->
+      <div class="map-credit" id="mapCredit"></div>
     </div>
   </div>
 </section>

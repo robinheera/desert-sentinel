@@ -399,11 +399,20 @@
   var compareOptions = [];
   var overlays = [];
 
+  // Zone images are named like "Madinat Zayed outskirts before (2025-09)" in data/overlays.json.
+  // Split the name into zone, before/after and date, so menus can be translated and the labels on the map kept short.
+  function parseOverlayName(name) {
+    var m = /^(.*\S)\s+(before|after)\s*\((\d{4})(-\d{2})?\)\s*$/i.exec(String(name || ''));
+    // the date is wrapped in direction marks, so "2025-09" doesn't turn into "09-2025" inside Arabic text
+    return m ? { zone: m[1], side: m[2].toLowerCase() === 'before' ? 'Before' : 'After', y: m[3], d: '\u2066' + m[3] + (m[4] || '') + '\u2069' } : null;
+  }
+
   function buildCompareOptions() {
     compareOptions = [];
     EOX_YEARS.forEach(function (y) {
       compareOptions.push({
         key: 'eox-' + y, label: function () { return t('cmp.eox', { y: y }); },
+        short: function () { return t('cmp.eoxShort', { y: y }); },
         make: function (pane) {
           return L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-' + y + '_3857/default/g/{z}/{y}/{x}.jpg', {
             pane: pane, maxNativeZoom: 14, maxZoom: MAX_ZOOM,
@@ -414,11 +423,15 @@
     });
     compareOptions.push({
       key: 'esri', label: function () { return t('cmp.esri'); },
+      short: function () { return t('cmp.esriShort'); },
       make: function (pane) { return L.tileLayer(ESRI_URL, { pane: pane, maxZoom: MAX_ZOOM, maxNativeZoom: MAX_ZOOM, attribution: ESRI_ATTR }); }
     });
     overlays.forEach(function (o, i) {
+      var n = parseOverlayName(o.label);
       compareOptions.push({
-        key: 'ov-' + i, label: function () { return o.label; },
+        key: 'ov-' + i,
+        label: function () { return n ? t('cmp.zone' + n.side, { zone: zoneName(n.zone), d: n.d }) : o.label; },
+        short: function () { return n ? t('cmp.short' + n.side, { y: n.y }) : o.label; },
         make: function (pane) { return L.imageOverlay('data/' + o.file, o.bounds, { pane: pane }); }
       });
     });
@@ -447,8 +460,9 @@
       var lo = optionByKey(leftSel.value), ro = optionByKey(rightSel.value);
       if (lo) leftTile = lo.make('leftPane').addTo(map);
       if (ro) rightTile = ro.make('rightPane').addTo(map);
-      $('labelLeft').textContent = lo ? lo.label() : '';
-      $('labelRight').textContent = ro ? ro.label() : '';
+      // the labels on the map are short ("Before · 2025"); the menus keep the full names
+      $('labelLeft').textContent = lo ? (lo.short || lo.label)() : '';
+      $('labelRight').textContent = ro ? (ro.short || ro.label)() : '';
     }
     // Sentinel-2 images (yearly maps and the zone images) have 10 m pixels: zoom out so they stay sharp
     var yearly = on && [leftSel.value, rightSel.value].some(function (k) { return k.indexOf('eox-') === 0 || k.indexOf('ov-') === 0; });
@@ -494,6 +508,18 @@
     base.Satellite.addTo(map);
     L.control.layers(base, null, { position: 'topright' }).addTo(map);
     L.control.scale({ imperial: false }).addTo(map);
+    // phones and tablets: the image credits move under the map, so they never cover the compare slider
+    var credit = map.attributionControl && map.attributionControl.getContainer();
+    var stacked = window.matchMedia ? window.matchMedia('(max-width: 860px)') : null;
+    function placeCredit() {
+      if (!credit) return;
+      var corner = map.getContainer().querySelector('.leaflet-bottom.leaflet-right');
+      if (stacked && stacked.matches) $('mapCredit').appendChild(credit);
+      else if (corner) corner.appendChild(credit);
+    }
+    placeCredit();
+    if (stacked && stacked.addEventListener) stacked.addEventListener('change', placeCredit);
+    else if (stacked && stacked.addListener) stacked.addListener(placeCredit);
     zoneLayer = L.featureGroup().addTo(map);
     renderZones();
     alertLayer = L.featureGroup().addTo(map);

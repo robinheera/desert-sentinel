@@ -171,18 +171,20 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 .empty { background: var(--bg); border: 1px dashed var(--line); border-radius: 10px; padding: 14px; color: var(--muted); font-size: 14px; }
 
 .map-wrap { position: relative; }
+.map-box { position: absolute; inset: 0; }
 #map, #repMap { position: absolute; inset: 0; }
 .compare-bar {
   position: absolute; z-index: 800; top: 12px; left: 50%; transform: translateX(-50%);
   background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
   padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px;
-  box-shadow: var(--shadow); max-width: calc(100% - 24px);
+  box-shadow: var(--shadow); max-width: calc(100% - 130px);   /* clear of the zoom and layer buttons */
 }
+.map-credit { display: none; }
 .compare-bar select { width: auto; font-size: 14px; padding: 6px 8px; }
 .compare-bar label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .divider { position: absolute; z-index: 700; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.5); pointer-events: none; display: none; }
-.side-label { position: absolute; z-index: 750; bottom: 58px; background: rgba(20,18,15,.85); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 6px; pointer-events: none; display: none; white-space: nowrap; }
-.slider-wrap { position: absolute; z-index: 800; left: 20px; right: 20px; bottom: 18px; display: none; }
+.side-label { position: absolute; z-index: 750; bottom: 72px; background: rgba(20,18,15,.85); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 6px; pointer-events: none; display: none; white-space: nowrap; }
+.slider-wrap { position: absolute; z-index: 800; left: 20px; right: 20px; bottom: 34px; display: none; }   /* above the scale bar */
 .leaflet-container { font: inherit; }
 .leaflet-popup-content { font-size: 14px; line-height: 1.55; margin: 14px 18px; }
 .pop-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
@@ -328,7 +330,33 @@ body.on-map .site-footer { display: none; }
 .compare-bar:not(.on) .cmp-side, .compare-bar:not(.on) .cmp-help { display: none; }
 .compare-bar .cmp-side { white-space: nowrap; font-weight: 500; }
 .compare-bar .cmp-help { flex-basis: 100%; margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.side-label { overflow: hidden; text-overflow: ellipsis; }
+.side-label { overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+
+/* phones and tablets: the map stays clear. The compare menus and the image credits sit under the map. */
+@media (max-width: 860px) {
+  .map-wrap { height: auto; display: flex; flex-direction: column; }
+  .map-box { position: relative; height: 62vh; min-height: 320px; }
+  .compare-bar {
+    position: static; transform: none; max-width: none; box-shadow: none;
+    border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+    background: var(--sand); padding: 10px max(4vw, 16px);
+    flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px;
+  }
+  html[dir=rtl] .compare-bar { direction: rtl; }
+  .compare-bar .cmp-toggle { min-height: 34px; }
+  .compare-bar .cmp-toggle input { width: 20px; height: 20px; flex: none; accent-color: var(--brand); }
+  .compare-bar .cmp-side { display: flex; align-items: center; gap: 10px; white-space: normal; }
+  .compare-bar .cmp-side > span { flex: 0 0 auto; min-width: 5.4em; color: var(--muted); }
+  .compare-bar .cmp-side select { flex: 1 1 auto; min-width: 0; width: 100%; }
+  .compare-bar .cmp-help { margin: 0; font-size: 12.5px; }
+  .map-credit {
+    display: block; padding: 6px max(4vw, 16px) 8px; background: var(--sand); border-bottom: 1px solid var(--line);
+    color: var(--muted); font-size: 11px; line-height: 1.45; text-align: end;
+  }
+  .map-credit .leaflet-control-attribution { float: none; margin: 0; padding: 0; background: none; color: inherit; font-size: inherit; }
+  .map-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .slider-wrap { left: 16px; right: 16px; }
+}
 
 /* ---------- home globe (assets/globe.js) ---------- */
 .hero-art { position: relative; }
