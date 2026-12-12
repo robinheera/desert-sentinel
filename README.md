@@ -12,7 +12,7 @@ Built for the **Tatweer Hackathon, Edition 2, Track 1: Environment**.
 
 ## Summary
 
-Desert Sentinel compares free Sentinel-2 satellite images of chosen Al Dhafra zones and flags places in the open desert where the ground has changed sharply: new dumps, pits and vehicle track networks. Towns, farm plots and buildings are left out, because they change for normal reasons. A classifier, trained on the team's checks, will sort each change by type and drop changes caused by moving sand. Inspectors then get an alert with the location, size and a before-and-after view. Residents can report damage, landowners can get alerts for their own area, and the website works in English and Arabic and can be installed on a phone as a web app.
+Desert Sentinel compares free Sentinel-2 satellite images of chosen Al Dhafra zones and flags places in the open desert where the ground has changed sharply: new dumps, pits and vehicle track networks. Towns, farm plots and buildings are left out, because they change for normal reasons. A classifier, trained on the team's checks, sorts each change by type and drops new changes caused by moving sand. Inspectors then get an alert with the location, size and a before-and-after view. Residents can report damage, landowners can get alerts for their own area, and the website works in English and Arabic and can be installed on a phone as a web app.
 
 ---
 
@@ -40,8 +40,8 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 | Feature | Where | Status |
 |---|---|---|
 | Satellite change detection (Sentinel-2, brightness + Bare Soil Index), towns, farms and buildings left out | `earth-engine/change_detection.js` | ✅ run on real images |
-| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py`, `data/training.geojson` | 🚧 built; the team's 49 labels are added, not yet run with them |
-| One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Notify is on (first alert sent 10 December). Classify uses the team's labels from the next run |
+| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py`, `data/training.geojson` | ✅ trained on the team's 49 checked alerts, at most 10 pixels from each so big alerts don't outweigh small ones. All 58 alerts on the map have a type: 16 vehicle tracks, 8 digging, 5 dumped waste, 29 natural sand. Its own accuracy is not measured yet |
+| One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Notify is on (first alert sent 10 December). Classify is on: each run gives every alert a type |
 | Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` | ✅ run on real images |
 | Home page: turning globe, newest alert, km² watched, last satellite check | `#home` | ✅ |
 | Alert map with filters, watch-zone outlines (skipped areas in grey) and a before/after slider | `#map` | ✅ |
@@ -58,7 +58,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 
 1. **Compare.** Earth Engine builds cloud-free "before" and "after" Sentinel-2 images of each watch zone (by default, the last 45 days against the same 45 days a year earlier, so the sun angle and season match and dune shadows don't show up as change).
 2. **Find changes.** It measures the change in brightness and in the Bare Soil Index and keeps patches of at least 8 pixels (about 800 m²). It skips farms, trees and buildings, because those change for normal reasons, using plant cover from the images and the ESA WorldCover and Dynamic World land maps. It also leaves out the towns, the farm belt and a desert camp (the skip areas in `pipeline/config.json`, grey on the map): 305 of the 338 earlier alerts were inside them, mostly new houses and farm work.
-3. **Classify.** Once the team has labelled enough alerts on the website, a random forest decides whether each patch is **dumped waste**, **digging** or **vehicle tracks**, and drops patches that are only **moving sand**. Until then, alerts show as "Not yet classified".
+3. **Classify.** A random forest, trained on the alerts the team has checked, decides whether each patch is **dumped waste**, **digging**, **vehicle tracks** or only **moving sand** (shown as Natural sand on the map). Each checked alert gives it at most 10 pixels, so one big alert can't outweigh many small ones. New patches it calls moving sand are dropped. Alerts already on the map keep their place and show the type it gives them, so a checked alert never disappears.
 4. **Publish.** Only new alerts are added to `data/alerts.geojson`, each with the date it was first seen. The website shows them on the map right away.
 5. **Notify.** Each new alert is sent as a free web-push notification only to people who chose that area. Tapping it opens the map at that alert.
 6. **Check and improve.** Inspectors mark alerts Real or False alarm. These checks give the published accuracy figure and become new training data for the classifier.

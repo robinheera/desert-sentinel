@@ -5,9 +5,10 @@ One command does the whole job:
   2. compares the last few weeks of Sentinel-2 images with the same weeks last year
   3. finds patches where the ground changed sharply (dumping, digging, tracks),
      leaving out farms, buildings and the skip areas (towns and farm belt)
-  4. sorts them with the AI classifier trained on your labelled points
+  4. sorts them with the AI classifier trained on your labelled alerts
   5. adds new alerts to data/alerts.geojson (the website reads this file)
-  6. sends a free app notification for each new alert
+  6. gives every alert in that file its type from the AI, so the map shows it
+  7. sends a free app notification for each new alert
 
 Setup (one time, on a team member's laptop):
   pip install earthengine-api
@@ -50,6 +51,9 @@ TRAINING_FILE = ROOT / "data" / "training.geojson"
 BANDS = ["B2", "B3", "B4", "B8", "B11"]
 CLASS_NAMES = ["dump", "digging", "tracks", "natural sand"]
 INPUT_BANDS = BANDS + ["dBRIGHT", "dBSI"]
+# The AI learns from at most this many pixels of each labelled alert, so one big alert
+# can't outweigh many small ones (the smallest alerts have about 8 pixels).
+PIXELS_PER_LABEL = int(CONFIG.get("train_pixels_per_alert", 10))
 
 
 def date_windows(today):
@@ -100,9 +104,22 @@ def add_indices(img):
     return img.addBands(bright).addBands(bsi)
 
 
+_STACKS = {}   # images already built in this run, so training and typing alerts reuse them
+
+
 def build_stack(zones, period, required=True):
     """period = (before_start, before_end, after_start, after_end).
     Returns the after image, the change bands and the AI input stack, or None if images are missing."""
+    key = (id(zones), tuple(period))
+    if key not in _STACKS:
+        built = _build_stack(zones, period, required)
+        if built is None:
+            return None
+        _STACKS[key] = built
+    return _STACKS[key]
+
+
+def _build_stack(zones, period, required):
     b_start, b_end, a_start, a_end = period
     before = composite(zones, b_start, b_end, required)
     if before is None:
@@ -191,9 +208,25 @@ def load_training():
     return rows
 
 
+def labelled_pixels(stack, geom, cls, seed):
+    """At most PIXELS_PER_LABEL pixels of one labelled alert, picked at random, each marked with its class."""
+    fc = ee.FeatureCollection([ee.Feature(ee.Geometry(geom), {"class": cls})])
+    pixels = stack.sampleRegions(collection=fc, properties=["class"], scale=CONFIG["scale"])
+    return pixels.randomColumn("pick", seed).limit(PIXELS_PER_LABEL, "pick")
+
+
+def merge_all(parts):
+    """Merge many FeatureCollections in pairs, so the Earth Engine request stays shallow."""
+    while len(parts) > 1:
+        parts = [parts[i].merge(parts[i + 1]) if i + 1 < len(parts) else parts[i]
+                 for i in range(0, len(parts), 2)]
+    return parts[0]
+
+
 def train_classifier(zones, default_period):
     """Train the random forest. Each labelled example is measured in the images of the
-    period it was labelled in, so old labels stay correct. Returns None if there is too little."""
+    period it was labelled in, so old labels stay correct, and gives at most PIXELS_PER_LABEL
+    pixels, so every alert counts about the same. Returns None if there is too little."""
     rows = load_training()
     if not rows:
         print("No data/training.geojson yet, so alerts stay unclassified.")
@@ -209,17 +242,15 @@ def train_classifier(zones, default_period):
             print(f"  Skipped {len(items)} labelled example(s): no clear images for "
                   f"{period[0]} to {period[1]} or {period[2]} to {period[3]}.")
             continue
-        fc = ee.FeatureCollection([ee.Feature(ee.Geometry(g), {"class": c}) for g, c in items])
-        samples.append(built["stack"].sampleRegions(collection=fc, properties=["class"], scale=CONFIG["scale"]))
+        for geom, cls in items:
+            samples.append(labelled_pixels(built["stack"], geom, cls, seed=len(samples) + 1))
     if not samples:
         print("No usable labelled examples, so alerts stay unclassified.")
         return None
 
-    merged = samples[0]
-    for extra in samples[1:]:
-        merged = merged.merge(extra)
+    merged = merge_all(samples)
     counts = merged.aggregate_histogram("class").getInfo() or {}
-    print("  Training pixels per class:",
+    print(f"  Training pixels per class ({len(samples)} labelled alerts, at most {PIXELS_PER_LABEL} pixels each):",
           ", ".join(f"{CLASS_NAMES[int(float(k))]}: {v}" for k, v in sorted(counts.items(), key=lambda kv: float(kv[0]))))
     if len(counts) < 2:
         print("Label at least two different types to train the AI. Alerts stay unclassified for now.")
@@ -374,16 +405,63 @@ def merge(new_features, today):
     return added
 
 
+def classify_saved_alerts(zones, classifier):
+    """Give every alert in data/alerts.geojson its type from the newly trained AI, so earlier
+    alerts get one too. Each alert is measured in the images of its own before and after dates.
+    Alerts the AI calls natural sand stay on the map with that type, so no checked alert disappears."""
+    data = json.loads(ALERTS_FILE.read_text(encoding="utf-8"))
+    feats = data.get("features", [])
+    groups = {}
+    for k, f in enumerate(feats):
+        props = f.get("properties") or {}
+        before, after = parse_period(props.get("before_period")), parse_period(props.get("after_period"))
+        if f.get("geometry") and before and after:
+            groups.setdefault(before + after, []).append(k)
+
+    typed = 0
+    for period, keys in groups.items():
+        built = build_stack(zones, period, required=False)
+        if built is None:
+            print(f"  {len(keys)} alert(s) keep their old type: no clear images for "
+                  f"{period[0]} to {period[1]} or {period[2]} to {period[3]}.")
+            continue
+        classified = built["stack"].classify(classifier).rename("class")
+
+        def most_common_class(f):
+            mode = classified.reduceRegion(reducer=ee.Reducer.mode(), geometry=f.geometry(),
+                                           scale=CONFIG["scale"], maxPixels=1e8).get("class")
+            return f.set("class", mode)
+
+        fc = ee.FeatureCollection([ee.Feature(ee.Geometry(feats[k]["geometry"]), {"k": k}) for k in keys])
+        for r in fc.map(most_common_class).getInfo().get("features", []):
+            props = r.get("properties") or {}
+            if props.get("k") is None or props.get("class") is None:
+                continue
+            feats[int(props["k"])]["properties"]["class_name"] = CLASS_NAMES[int(round(float(props["class"])))]
+            typed += 1
+
+    ALERTS_FILE.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    kinds = collections.Counter((f.get("properties") or {}).get("class_name") or "unclassified" for f in feats)
+    print(f"AI types given to {typed} of the {len(feats)} alerts on the map: "
+          + ", ".join(f"{k}: {v}" for k, v in sorted(kinds.items())))
+
+
 def main():
     init_earth_engine()
 
     today = dt.date.today()
-    features = detect(today)
+    zones = make_zones()
+    period = date_windows(today)
+    print("Building before and after images...")
+    classifier = train_classifier(zones, period)
+    features = detect_between(zones, period, classifier, required=True)
     added = merge(features, today)
     print(f"{len(features)} change patches found, {len(added)} new alert(s) added to {ALERTS_FILE}.")
     if added:
         kinds = collections.Counter(f["properties"].get("class_name") or "unclassified" for f in added)
         print("  New alerts by type: " + ", ".join(f"{k}: {v}" for k, v in sorted(kinds.items())))
+    if classifier is not None:
+        classify_saved_alerts(zones, classifier)
 
     if "--no-alerts" not in sys.argv and added:
         spec = importlib.util.spec_from_file_location("send_alerts", ROOT / "notify" / "send_alerts.py")
