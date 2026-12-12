@@ -44,7 +44,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 | One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Notify is on (first alert sent 10 December). Classify is on: each run gives every alert a type |
 | Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` | ✅ run on real images |
 | Home page: turning globe, newest alert, km² watched, last satellite check | `#home` | ✅ |
-| Alert map with filters, watch-zone outlines (skipped areas in grey) and a before/after slider | `#map` | ✅ |
+| Alert map with filters and watch-zone outlines (skipped areas in grey). Each alert's box shows the satellite images from before and after side by side, with a ring around the change. The map can also compare them with a slider, or flick between them so anything that changed blinks | `#map` | ✅ |
 | Inspector checks (Real / False alarm), with accuracy calculated live. Visitors see the team's checks without the buttons | `#inspector` | ✅ |
 | Share button and a direct link for every alert | `#map/<lat>,<lng>` | ✅ |
 | Resident damage reports pinned on a map | `#report` | ✅ on: reports go to the team's Microsoft Form (tested 10 December) |
@@ -69,7 +69,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 ## Demo flow for judges
 
 1. **Home** (`#home`): see the newest alert on the globe, the km² being watched and the date of the last satellite check.
-2. **Alert map** (`#map`): open any alert and drag the **before/after slider**. Use the Google Earth link to see older imagery of the same spot.
+2. **Alert map** (`#map`): open any alert. Its box shows the **before and after** satellite images side by side, with a ring around what changed. Tap them to compare on the map: the images **flick** back and forth so the change blinks, or switch to the slider. Use the Google Earth link to see sharper older imagery of the same spot.
 3. **Past years**: switch the map to *Past years* to see new change sites every year since 2019.
 4. **Checks** (inspectors and the team): open https://robinheera.github.io/desert-sentinel/#inspector once on a device to show the Real / False alarm buttons and the team's tools there. Mark an alert and the accuracy updates at once. Everyone else sees the team's published checks (`data/checks.json`) in each alert's box, without the buttons. `#inspector-off` hides them again.
 5. **Report** (`#report`): pin a piece of damage on the map and send it. Or open an alert that says *Not checked yet* and tap what is there (for example **No damage**): the report opens with the alert already filled in.
@@ -152,7 +152,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 - **AI:** random forest classifier trained on the team's labelled alerts
 - **Website:** static HTML/CSS/JavaScript on GitHub Pages, installable web app with a service worker for offline use
 - **Notifications:** OneSignal free web push
-- **Imagery in the slider:** Sentinel-2 cloudless by EOX, Esri World Imagery
+- **Before/after imagery:** the team's Sentinel-2 zone images (made in Earth Engine), Sentinel-2 cloudless by EOX, Esri World Imagery
 
 ---
 
@@ -184,7 +184,7 @@ Zones, skip areas, time windows and thresholds are in `pipeline/config.json`. Th
 2. Paste `earth-engine/change_detection.js` into a new script and press **Run**.
 3. Adjust the watch zones, skip areas and thresholds at the top of the script.
 4. In the **Tasks** tab, run the alerts export, then download `alerts.geojson` from Google Drive into `data/`.
-5. Optional: section 9 prints before/after images for each zone and the text for `data/overlays.json`, which powers the compare slider. Section 6 can also make training labels.
+5. Optional: section 9 prints before/after images for each zone and the text for `data/overlays.json`, which powers the before/after pictures in each alert's box and the compare slider. PNG or WebP images both work. Section 6 can also make training labels.
 
 ### 4. Train the classifier
 
@@ -252,7 +252,7 @@ notify/
 
 data/
   alerts.geojson                   current alerts
-  overlays.json, *.png             before/after zone images for the compare slider
+  overlays.json, *.webp            before/after zone images (alert pictures and compare slider)
   training.geojson                 labelled alerts for the classifier (added after our checks)
   checks.json                      the team's published checks
   history.geojson                  past change sites from the look-back
@@ -267,7 +267,7 @@ partnership/                       letters or emails from Al Dhafra partners
 ## Credits
 
 - Contains modified **Copernicus Sentinel** data.
-- Compare slider: **Sentinel-2 cloudless** yearly maps by EOX IT Services GmbH (https://s2maps.eu) and **Esri World Imagery**. Credits show on the map.
+- Before/after pictures and compare slider: the team's **Copernicus Sentinel-2** zone images, **Sentinel-2 cloudless** yearly maps by EOX IT Services GmbH (https://s2maps.eu) and **Esri World Imagery**. Credits show on the map.
 - Land cover masks: **ESA WorldCover** 2021 (ESA, CC BY 4.0) and **Dynamic World** (Google and World Resources Institute, CC BY 4.0).
 - Globe land outlines: **Natural Earth** (public domain).
 

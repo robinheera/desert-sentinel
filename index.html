@@ -234,11 +234,16 @@
         <div class="divider" id="divider"></div>
         <div class="side-label" id="labelLeft"></div>
         <div class="side-label" id="labelRight"></div>
+        <div class="side-label flick-label" id="labelFlick" aria-live="polite"></div>
         <div class="slider-wrap" id="sliderWrap"><input type="range" id="compareSlider" min="0" max="100" value="50" aria-label="Compare"></div>
       </div>
       <!-- on wide screens this bar floats over the map; on phones and tablets it sits under the map -->
       <div class="compare-bar" id="compareBar">
         <label class="cmp-toggle"><input type="checkbox" id="compareToggle"> <span data-i18n="cmp.toggle">Compare before and after</span></label>
+        <span class="cmp-mode" role="group">
+          <button class="btn quiet sm on" type="button" id="modeSlide" aria-pressed="true" data-i18n="cmp.slide">Slider</button>
+          <button class="btn quiet sm" type="button" id="modeFlicker" aria-pressed="false" data-i18n="cmp.flicker">Flicker</button>
+        </span>
         <label class="cmp-side"><span data-i18n="cmp.left">Left side</span> <select id="leftLayer"></select></label>
         <label class="cmp-side"><span data-i18n="cmp.right">Right side</span> <select id="rightLayer"></select></label>
         <p class="cmp-help" id="cmpHelp"></p>

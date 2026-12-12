@@ -432,3 +432,19 @@ html[lang=ar] .hero-art.g-narrow .g-tag { font-size: 11px; }
 @media (max-width: 600px) {
   .hero-art.globe-on { aspect-ratio: 1 / 1; }
 }
+
+/* before and after pictures in an alert's box */
+.snaps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; min-width: 236px; margin: 8px 0 3px; padding: 0; border: 0; background: none; cursor: zoom-in; font: inherit; }
+.snap { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background-color: #eadcc4; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.snap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.snap svg polygon, .snap svg ellipse { fill: none; stroke: #ff2bd6; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.snap-label { position: absolute; bottom: 5px; inset-inline-start: 5px; background: rgba(20,18,15,.82); color: #fff; font-size: 11px; line-height: 1.35; padding: 1px 6px; border-radius: 5px; }
+.snaps:focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px; border-radius: 9px; }
+.snap-note { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11.5px; line-height: 1.4; color: #675d51; margin-bottom: 6px; }
+.snap-cmp { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.snap-cmp::after { content: " \203A"; }
+html[dir=rtl] .snap-cmp::after { content: " \2039"; }
+/* compare: slider or flicker */
+.cmp-mode { display: inline-flex; gap: 4px; }
+.compare-bar:not(.on) .cmp-mode { display: none; }
+.flick-label { left: 50%; transform: translateX(-50%); font-size: 14px; padding: 5px 12px; }

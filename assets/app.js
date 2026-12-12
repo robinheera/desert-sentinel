@@ -485,7 +485,9 @@
         key: 'ov-' + i,
         label: function () { return n ? t('cmp.zone' + n.side, { zone: zoneName(n.zone), d: n.d }) : o.label; },
         short: function () { return n ? t('cmp.short' + n.side, { y: n.y }) : o.label; },
-        make: function (pane) { return L.imageOverlay('data/' + o.file, o.bounds, { pane: pane }); }
+        make: function (pane) {
+          return L.imageOverlay('data/' + o.file, o.bounds, { pane: pane, attribution: 'Contains modified Copernicus Sentinel data' + (n ? ' ' + n.y : '') });
+        }
       });
     });
   }
@@ -520,15 +522,54 @@
     // Sentinel-2 images (yearly maps and the zone images) have 10 m pixels: zoom out so they stay sharp
     var yearly = on && [leftSel.value, rightSel.value].some(function (k) { return k.indexOf('eox-') === 0 || k.indexOf('ov-') === 0; });
     map.setMaxZoom(yearly ? CMP_MAX_ZOOM : MAX_ZOOM);
-    $('cmpHelp').textContent = on ? t('cmp.help') + (yearly ? ' ' + t('cmp.help10m') : '') : '';
+    $('cmpHelp').textContent = on ? cmpHelpText() : '';
     $('compareBar').classList.toggle('on', on);
     ['sliderWrap', 'divider', 'labelLeft', 'labelRight'].forEach(function (id) { $(id).style.display = on ? 'block' : 'none'; });
     updateClip();
+    runFlicker();
   }
+  // Two ways to compare: drag a slider, or flick between the two images so anything that changed blinks.
+  var cmpMode = 'slide', flickTimer = null, flickAfter = true;
+  function cmpHelpText() {
+    var yearly = [leftSel.value, rightSel.value].some(function (k) { return k.indexOf('eox-') === 0 || k.indexOf('ov-') === 0; });
+    return t(cmpMode === 'flicker' ? 'cmp.helpFlicker' : 'cmp.help') + (yearly ? ' ' + t('cmp.help10m') : '');
+  }
+  function setCmpMode(m) {
+    cmpMode = m === 'flicker' ? 'flicker' : 'slide';
+    ['modeSlide', 'modeFlicker'].forEach(function (bid) {
+      var on = (bid === 'modeFlicker') === (cmpMode === 'flicker');
+      $(bid).classList.toggle('on', on);
+      $(bid).setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (toggle.checked) $('cmpHelp').textContent = cmpHelpText();
+    runFlicker();
+    updateClip();
+  }
+  function runFlicker() {
+    if (flickTimer) { clearInterval(flickTimer); flickTimer = null; }
+    flickAfter = true;
+    if (map && toggle.checked && cmpMode === 'flicker') flickTimer = setInterval(function () { flickAfter = !flickAfter; showFlick(); }, 800);
+    showFlick();
+  }
+  function showFlick() {
+    if (!map) return;
+    var on = toggle.checked && cmpMode === 'flicker', lab = $('labelFlick');
+    map.getPane('rightPane').style.visibility = on && !flickAfter ? 'hidden' : '';
+    lab.style.display = on ? 'block' : 'none';
+    if (on) lab.textContent = (flickAfter ? $('labelRight') : $('labelLeft')).textContent;
+  }
+  function reduceMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  $('modeSlide').addEventListener('click', function () { setCmpMode('slide'); });
+  $('modeFlicker').addEventListener('click', function () { setCmpMode('flicker'); });
   function updateClip() {
     if (!map) return;
     var pane = map.getPane('rightPane');
     if (!toggle.checked) { pane.style.clip = ''; return; }
+    var slide = cmpMode !== 'flicker';
+    ['sliderWrap', 'divider', 'labelLeft', 'labelRight'].forEach(function (id) { $(id).style.display = slide ? 'block' : 'none'; });
+    if (!slide) { pane.style.clip = ''; return; }
     var size = map.getSize();
     var x = size.x * Number(slider.value) / 100;
     var nw = map.containerPointToLayerPoint([0, 0]);
@@ -596,6 +637,7 @@
         var a = overlays.findIndex(function (o) { return /after/i.test(o.label || ''); });
         fillCompareSelects(b >= 0 ? 'ov-' + b : 'eox-2019', a >= 0 ? 'ov-' + a : 'esri');
         setCompareLayers();
+        renderAlerts(false);   // an alert box that is already open gets its before and after pictures
       })
       .catch(function () {});
   }
@@ -645,13 +687,75 @@
     return { high: '#c62828', mid: '#e67e22', low: '#c9a00a' }[level(p)];
   }
 
-  function popupHtml(p) {
+  // ---------------- before and after pictures in an alert's box ----------------
+  // The zone images in data/overlays.json are the Sentinel-2 images of each watch zone before and after.
+  // Each box shows the same small piece of both images around the alert, with the alert outlined,
+  // so the change can be seen at once. Alerts from past years were found in other images, so they don't get them.
+  function zonePair(p) {
+    if (!p || p.year) return null;
+    var lat = Number(p.lat), lon = Number(p.lon), pick = { Before: null, After: null };
+    overlays.forEach(function (o, i) {
+      var n = parseOverlayName(o.label), b = o.bounds;
+      if (!n || pick[n.side]) return;
+      var s = Math.min(b[0][0], b[1][0]), nn = Math.max(b[0][0], b[1][0]);
+      var w = Math.min(b[0][1], b[1][1]), e = Math.max(b[0][1], b[1][1]);
+      if (lat >= s && lat <= nn && lon >= w && lon <= e) pick[n.side] = { o: o, n: n, i: i, s: s, nn: nn, w: w, e: e };
+    });
+    return pick.Before && pick.After ? pick : null;
+  }
+  function snapsHtml(p, f) {
+    var pair = zonePair(p);
+    if (!pair) return '';
+    var B = pair.Before, A = pair.After;
+    var s = Math.max(B.s, A.s), n = Math.min(B.nn, A.nn), w = Math.max(B.w, A.w), e = Math.min(B.e, A.e);
+    var rings = [], g = f && f.geometry;
+    if (g && g.type === 'Polygon') rings = g.coordinates;
+    else if (g && g.type === 'MultiPolygon') g.coordinates.forEach(function (poly) { rings = rings.concat(poly); });
+    var lat = Number(p.lat), lon = Number(p.lon);
+    var minX = lon, maxX = lon, minY = lat, maxY = lat;
+    rings.forEach(function (r) {
+      r.forEach(function (c) { minX = Math.min(minX, c[0]); maxX = Math.max(maxX, c[0]); minY = Math.min(minY, c[1]); maxY = Math.max(maxY, c[1]); });
+    });
+    // a 4:3 piece of ground around the alert: at least 600 m wide, and 2.6 times the alert's size
+    var cy = (minY + maxY) / 2, cx = (minX + maxX) / 2;
+    var mLat = 111320, mLon = 111320 * Math.cos(cy * Math.PI / 180);
+    var wide = Math.max(600, 2.6 * Math.max((maxX - minX) * mLon, (maxY - minY) * mLat * 4 / 3));
+    var dLon = Math.min(wide / mLon, e - w), dLat = Math.min(wide * 0.75 / mLat, n - s);
+    var x0 = Math.min(Math.max(cx - dLon / 2, w), e - dLon);     // kept inside the images
+    var y1 = Math.max(Math.min(cy + dLat / 2, n), s + dLat);
+    function crop(o) {
+      var fx = dLon / (o.e - o.w), fy = dLat / (o.nn - o.s);
+      var px = fx < 1 ? (x0 - o.w) / (o.e - o.w) / (1 - fx) * 100 : 0;
+      var py = fy < 1 ? (o.nn - y1) / (o.nn - o.s) / (1 - fy) * 100 : 0;
+      return "background-image:url('data/" + encodeURI(o.o.file) + "');background-size:" + (100 / fx).toFixed(2) + '% ' + (100 / fy).toFixed(2) +
+        '%;background-position:' + px.toFixed(3) + '% ' + py.toFixed(3) + '%';
+    }
+    function sx(x) { return ((x - x0) / dLon * 100).toFixed(2); }
+    function sy(y) { return ((y1 - y) / dLat * 100).toFixed(2); }
+    // a ring around the alert shows where to look without covering the pixels that changed
+    // (sizes in hundredths of the picture's width; the picture is 3/4 as high as it is wide)
+    var rx = Math.max(13, (maxX - minX) / dLon * 50 + 5);
+    var ry = Math.max(13, (maxY - minY) / dLat * 37.5 + 5) / 0.75;
+    var shapes = '<ellipse cx="' + sx(cx) + '" cy="' + sy(cy) + '" rx="' + rx.toFixed(2) + '" ry="' + ry.toFixed(2) + '"/>';
+    var svg = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + shapes + '</svg>';
+    function one(side) {
+      var o = pair[side];
+      return '<span class="snap" style="' + esc(crop(o)) + '">' + svg +
+        '<span class="snap-label">' + esc(t('cmp.short' + side, { y: o.n.y })) + '</span></span>';
+    }
+    return '<button class="snaps" type="button" data-act="compare" data-id="' + idOf(p) + '" aria-label="' + esc(t('pop.snapsAria')) + '">' +
+      one('Before') + one('After') + '</button>' +
+      '<div class="snap-note"><span>' + esc(t('pop.snapNote')) + '</span>' +
+      '<button class="snap-cmp" type="button" data-act="compare" data-id="' + idOf(p) + '">' + esc(t('pop.compare')) + '</button></div>';
+  }
+  function popupHtml(p, f) {
     var id = idOf(p), v = verdictOf(id), lab = labelOf(id);
     var earth = 'https://earth.google.com/web/@' + p.lat + ',' + p.lon + ',300a,1500d,35y,0h,0t,0r';
     var gmaps = 'https://www.google.com/maps/@' + p.lat + ',' + p.lon + ',500m/data=!3m1!1e3';
-    var dir = lang === 'ar' ? 'rtl' : 'ltr';
+    var dir = lang === 'ar' ? 'rtl' : 'ltr', snaps = snapsHtml(p, f);
     return '<div dir="' + dir + '" style="text-align:start">' +
       '<b>' + esc(zoneName(p.zone) || 'Al Dhafra') + '</b> <span class="tag">' + esc(typeName(typeKey(p))) + '</span><br>' +
+      snaps +
       esc(t('pop.area')) + ': ' + esc(t('pop.about')) + ' ' + num(p.area_m2) + ' m²<br>' +
       esc(t('pop.conf')) + ': ' + conf(p) + '%<br>' +
       esc(t('pop.before')) + ': <span dir="ltr">' + esc(p.before_period || '-') + '</span><br>' +
@@ -659,7 +763,8 @@
       '<a href="' + earth + '" target="_blank" rel="noopener">' + esc(t('pop.earth')) + '</a> · ' +
       '<a href="' + gmaps + '" target="_blank" rel="noopener">' + esc(t('pop.gmaps')) + '</a>' +
       '<div class="pop-actions">' +
-      '<button class="btn sm" type="button" data-act="compare" data-id="' + id + '">' + esc(t('pop.compare')) + '</button>' +
+      // with the pictures, "Compare here" sits under them
+      (snaps ? '' : '<button class="btn sm" type="button" data-act="compare" data-id="' + id + '">' + esc(t('pop.compare')) + '</button>') +
       '<button class="btn quiet sm" type="button" data-act="share" data-id="' + id + '">' + esc(t('pop.share')) + '</button>' +
       '<button class="btn quiet sm" type="button" data-act="report" data-id="' + id + '">' + esc(t('pop.report')) + '</button>' +
       '</div>' +
@@ -707,7 +812,7 @@
         style: { color: c, weight: 3, fillOpacity: toggle.checked ? 0 : 0.3 },
         pointToLayer: function (feat, ll) { return L.circleMarker(ll, { radius: 9, color: c, weight: 3, fillOpacity: toggle.checked ? 0 : 0.45 }); }
       });
-      layer.bindPopup(function () { return popupHtml(p); }, { maxWidth: 300 });
+      layer.bindPopup(function () { return popupHtml(p, f); }, { maxWidth: 300, maxHeight: Math.max(260, map.getSize().y - 60) });
       layer.on('popupopen', function () { openAlertId = id; });
       layer.on('popupclose', function () { if (openAlertId === id) openAlertId = null; });
       layer.addTo(alertLayer);
@@ -767,10 +872,13 @@
     if (!b || !map) return;
     var id = b.getAttribute('data-id'), act = b.getAttribute('data-act');
     if (act === 'compare') {
-      var cf = findById(id);
+      var cf = findById(id), zp = cf ? zonePair(cf.properties) : null;
       if (cf && Number(cf.properties.year)) setYearCompare(Number(cf.properties.year));
+      else if (zp) { leftSel.value = 'ov-' + zp.Before.i; rightSel.value = 'ov-' + zp.After.i; }
       toggle.checked = true;
+      cmpMode = reduceMotion() ? 'slide' : 'flicker';
       setCompareLayers();
+      setCmpMode(cmpMode);
       if (layerById[id]) map.fitBounds(layerById[id].getBounds(), { maxZoom: 16, padding: [40, 40] });
       map.closePopup();
       return;
