@@ -34,7 +34,7 @@ Before our results are published, a second team member checks 10 of the same ale
 - Past years 2023: the 3rd and 13th
 - Past years 2025: the 7th and 17th
 
-Result (filled in after checking): we agreed on __ of 10.
+Result (filled in after checking): not done yet (12 December 2026).
 
 ## Left unchecked
 
@@ -42,3 +42,22 @@ Filled in after checking.
 
 | List | Place in the list | Why |
 |---|---|---|
+| Past years: 2023 | 13th | The 14th alert, which has the same confidence (31%), was opened by mistake, so the 13th was not checked |
+
+## Results (12 December 2026)
+
+One team member checked the alerts in Google Earth's historical imagery, and used the alert map's own before-and-after images where Google Earth had no image after the alert's dates.
+
+| List | Chosen | Checked | Real damage | False alarm | Real share |
+|---|---|---|---|---|---|
+| Latest alerts | 29 | 29 | 15 | 14 | 52% |
+| Past years: 2023 | 8 | 7 | 2 | 5 | 29% |
+| Past years: 2025 | 13 | 13 | 6 | 7 | 46% |
+| **All** | **50** | **49** | **23** | **26** | **47%** |
+
+Real damage by type: 11 vehicle tracks, 7 dumped waste and 5 digging.
+
+- 2023's 3rd alert sits on exactly the same spot as a 2022 alert, so the map shows the same answer on both. Only the 2023 alert is counted. Because of this, the map's live figure for past years counts that answer twice (8 real of 21 instead of 8 of 20).
+- A few checks were made by mistake on alerts outside the 50, mostly where outlines overlap. They were removed before publishing and are not counted.
+- `proof/desert_sentinel_accuracy.csv` is the alert map's accuracy table with two columns added: `check_no` (the alert's number on the check list, 1 to 50) and `note`. For false alarms its `team_type` says `not damage`. The map's own files call this class `natural sand`.
+- The checks are published in `data/checks.json`, and the 49 labelled alerts are in `data/training.geojson` for the classifier.

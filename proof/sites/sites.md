@@ -8,4 +8,4 @@ Images: Sentinel-2 composites (Copernicus), September to November 2025 (before) 
 | 2 | [23.70159, 53.64924](https://robinheera.github.io/desert-sentinel/#map/23.70159,53.64924) | Madinat Zayed outskirts | about 33,800 m² | Sand turned bright white north-west of town |
 | 3 | [23.70523, 53.75383](https://robinheera.github.io/desert-sentinel/#map/23.70523,53.75383) | Madinat Zayed outskirts | about 2,400 m² (one part of a longer line) | A new straight track crosses open desert north-east of town |
 
-Not checked on the ground yet. The team will compare each site with Google Earth's historical images and mark it Real or False alarm on the alert map.
+Team check in Google Earth's historical imagery (12 December 2026): site 1 Real, dumped waste; site 2 Real, digging. Site 3 was not one of the 50 alerts chosen for checking (`proof/alert-check-plan.md`). None of the sites has been checked on the ground.
