@@ -34,7 +34,7 @@ Before our results are published, a second team member checks 10 of the same ale
 - Past years 2023: the 3rd and 13th
 - Past years 2025: the 7th and 17th
 
-Result (filled in after checking): not done yet (12 December 2026).
+Result (filled in after checking): we agreed on all 9 alerts that had a first answer. The 10th, 2023's 13th, was not checked the first time (see Left unchecked), so it could not be compared.
 
 ## Left unchecked
 

@@ -53,6 +53,22 @@
   var labels = {};              // alert id -> 0 dump, 1 digging, 2 tracks, 3 not damage
   try { labels = JSON.parse(localStorage.getItem(LABEL_KEY) || '{}'); } catch (e) { labels = {}; }
   function saveLabels() { try { localStorage.setItem(LABEL_KEY, JSON.stringify(labels)); } catch (e) {} }
+  // Checks saved by another tab of this website are read again before each change and when that tab
+  // saves, so a save here never wipes them. Without storage, the copy in memory is the only one, so keep it.
+  var canStore = (function () {
+    try { localStorage.setItem('ds-test', '1'); localStorage.removeItem('ds-test'); return true; } catch (e) { return false; }
+  })();
+  function readStored(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || '{}');
+      return v && typeof v === 'object' ? v : fallback;
+    } catch (e) { return fallback; }
+  }
+  function reloadLocalChecks() {
+    if (!canStore) return;
+    verdicts = readStored(VERDICT_KEY, verdicts);
+    labels = readStored(LABEL_KEY, labels);
+  }
   var CLASS_KEYS = ['dump', 'digging', 'tracks', 'natural sand'];
   // Team checks published in data/checks.json, so everyone sees them. A check made on this
   // device replaces the published one for that alert ('' means "cleared on this device").
@@ -216,6 +232,12 @@
     if (r === 'report') { initRepMap(); setTimeout(function () { repMap.invalidateSize(); }, 60); }
   }
   window.addEventListener('hashchange', route);
+  window.addEventListener('storage', function (e) {
+    if (e.key !== null && e.key !== VERDICT_KEY && e.key !== LABEL_KEY) return;
+    reloadLocalChecks();
+    renderStats();
+    if (map) renderAlerts(false);
+  });
 
   // ---------------- home stats ----------------
   function renderHistoryNote() {
@@ -341,6 +363,7 @@
 
   // ---------------- alert map ----------------
   var map = null, alertLayer, zoneLayer = null, leftTile = null, rightTile = null, layerById = {};
+  var openAlertId = null;       // the alert whose box is open, so it stays open when the alerts are redrawn
   var pendingFocus = '';        // alert id from a #map/<id> link, focused once the data is in
   function renderZones() {
     if (!map || !zoneLayer) return;
@@ -628,6 +651,7 @@
 
   function renderAlerts(fit) {
     if (!map) return;
+    var reopen = openAlertId;   // clearing the layers closes the box, so open it again afterwards
     alertLayer.clearLayers();
     layerById = {};
     var list = $('list'), shown = filtered(), set = currentSet();
@@ -643,6 +667,8 @@
         pointToLayer: function (feat, ll) { return L.circleMarker(ll, { radius: 9, color: c, weight: 3, fillOpacity: toggle.checked ? 0 : 0.45 }); }
       });
       layer.bindPopup(function () { return popupHtml(p); }, { maxWidth: 300 });
+      layer.on('popupopen', function () { openAlertId = id; });
+      layer.on('popupclose', function () { if (openAlertId === id) openAlertId = null; });
       layer.addTo(alertLayer);
       layerById[id] = layer;
 
@@ -665,6 +691,7 @@
     $('sArea').textContent = num(area);
     $('sChecked').textContent = checked + ' / ' + set.length;
     $('sAcc').textContent = checked ? Math.round(real / checked * 100) + '%' : '–';
+    if (reopen && layerById[reopen]) layerById[reopen].openPopup();
   }
   function renderHistBars() {
     var box = $('histBox');
@@ -714,6 +741,7 @@
       return;
     }
     if (act === 'share') { shareAlert(id, b); return; }
+    if (act === 'label' || act === 'real' || act === 'false' || act === 'clear') reloadLocalChecks();
     if (act === 'label') {
       if (!hasOwn(verdicts, id)) verdicts[id] = verdictOf(id) || 'real';   // a published check becomes this device's
       labels[id] = Number(b.getAttribute('data-v'));

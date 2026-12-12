@@ -96,7 +96,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 | Detection runs | Earth Engine: 278 → 264 → 263 changes as farms and buildings were filtered out. Most of the rest were new houses and farm edges, so the towns and farm belt are now left out | `proof/detection-runs.md` |
 | Alerts on the map | **58** in the open desert: 33 kept from earlier runs and 25 new from the pipeline's second run. The 305 earlier alerts inside the towns and farm belt were removed | `data/alerts.geojson` |
 | Before and after images of 3 clear sites | Done | `proof/sites/` |
-| Alerts checked against Google Earth historical imagery | **49 of 50** alerts chosen in advance by a fixed rule were checked: **23 were real damage (47%)** (11 vehicle tracks, 7 dumped waste, 5 digging) and 26 were false alarms. A second team member's check of 10 of them is not done yet | `proof/alert-check-plan.md`, `proof/desert_sentinel_accuracy.csv` |
+| Alerts checked against Google Earth historical imagery | **49 of 50** alerts chosen in advance by a fixed rule were checked: **23 were real damage (47%)** (11 vehicle tracks, 7 dumped waste, 5 digging) and 26 were false alarms. A second team member re-checked 10 of them and agreed on all 9 that could be compared | `proof/alert-check-plan.md`, `proof/desert_sentinel_accuracy.csv` |
 | New change sites found since 2019 | **217** change sites (2020: 38, 2021: 38, 2022: 34, 2023: 16, 2024: 25, 2025: 26, 2026: 40), down from 1,263 with the towns and farm belt left out. Not yet checked | `data/history_summary.csv` |
 | Real Al Dhafra testers (with consent, no names) | Planned | `proof/` |
 | Live alert from a fresh satellite image, received as a notification | Done: an alert from the 10 December run reached a team phone and opened the map | `proof/alerts/` |
@@ -124,7 +124,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 - Moving sand can look like change. The classifier and inspector feedback reduce these false alarms, but don't remove all of them.
 - The towns and the farm belt are not watched, so damage inside them isn't flagged.
 - Clouds and dust can delay a fresh image of a zone.
-- Accuracy depends on how many alerts the team has labelled. Our figure (47% real damage) comes from 49 alerts checked by one team member in Google Earth, not on the ground, and a second team member's check of 10 of them is not done yet.
+- Accuracy depends on how many alerts the team has labelled. Our figure (47% real damage) comes from 49 alerts checked by one team member in Google Earth, not on the ground. A second team member re-checked 10 and agreed on all 9 that could be compared.
 - An alert means "go and look", not proof of a violation. An inspector still has to confirm it on the ground.
 
 ## Privacy
