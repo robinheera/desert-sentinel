@@ -257,14 +257,22 @@
   </div></div>
   <div class="section"><div class="wrap">
     <form id="repForm" class="form-grid" novalidate>
+      <!-- shown when the report was started from an alert's box on the map -->
+      <div class="callout" id="repAbout" style="grid-column:1/-1" hidden>
+        <h3 data-i18n="rep.aboutTitle">Report about this alert</h3>
+        <p id="repAboutWhere"></p>
+        <p class="muted small" data-i18n="rep.aboutNote"></p>
+        <button class="btn quiet sm" type="button" id="repAboutClear" data-i18n="rep.aboutClear">Not about this alert</button>
+      </div>
       <div class="card">
         <div class="step">
           <h3 data-i18n="rep.s1">1. What did you see?</h3>
           <div class="choices">
             <label class="choice"><input type="radio" name="kind" value="dump"><span data-i18n="rep.o.dump">Dumped waste</span></label>
             <label class="choice"><input type="radio" name="kind" value="digging"><span data-i18n="rep.o.digging">Digging or sand removal</span></label>
-            <label class="choice"><input type="radio" name="kind" value="tracks"><span data-i18n="rep.o.tracks">Vehicle damage</span></label>
+            <label class="choice"><input type="radio" name="kind" value="tracks"><span data-i18n="rep.o.tracks">Vehicle tracks or damage</span></label>
             <label class="choice"><input type="radio" name="kind" value="other"><span data-i18n="rep.o.other">Something else</span></label>
+            <label class="choice" id="kindNone" hidden><input type="radio" name="kind" value="none"><span data-i18n="rep.o.none">No damage here (false alarm)</span></label>
           </div>
         </div>
         <div class="step">

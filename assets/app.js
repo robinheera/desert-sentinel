@@ -186,6 +186,7 @@
     $('toolsNote').textContent = '';
     renderStats();
     renderPinInfo();
+    renderAbout();
     renderAreas();
     renderInstall();
     renderPush();
@@ -679,7 +680,13 @@
       : '<div class="pop-team">' + (v
         ? esc(t('pop.checkedBy')) + ': ' + esc(v === 'real' ? t('pop.real') : t('pop.false')) +
           (v === 'real' && lab !== undefined && lab !== 3 ? ' · ' + esc(labelName(lab)) : '')
-        : esc(t('pop.notChecked'))) + '</div>') +
+        : esc(t('pop.notChecked')) +
+          // not checked yet: anyone who has been there can tell the team what is there
+          '<div class="pop-what">' + esc(t('pop.seen')) + '</div><div class="pop-actions">' +
+          ['dump', 'digging', 'tracks', 'none'].map(function (k) {
+            return '<button class="btn quiet sm" type="button" data-act="saw" data-v="' + k + '" data-id="' + id + '">' +
+              esc(k === 'none' ? t('pop.seenNone') : typeName(k)) + '</button>';
+          }).join('') + '</div>') + '</div>') +
       '</div>';
   }
 
@@ -768,9 +775,13 @@
       map.closePopup();
       return;
     }
-    if (act === 'report') {
-      var parts = id.split(',');
+    if (act === 'report' || act === 'saw') {
+      var parts = id.split(','), af = findById(id);
       pendingPin = [Number(parts[0]), Number(parts[1])];
+      pendingAbout = {
+        id: id, kind: act === 'saw' ? b.getAttribute('data-v') : '',
+        zone: af ? af.properties.zone || '' : '', year: af ? af.properties.year || '' : ''
+      };
       location.hash = '#report';
       return;
     }
@@ -905,6 +916,7 @@
 
   // ---------------- report ----------------
   var repMap = null, pin = null, pinLatLng = null, pendingPin = null;
+  var about = null, pendingAbout = null;   // the alert a report is about, when it was started from that alert's box
   function initRepMap() {
     if (!repMap) {
       repMap = L.map('repMap', { maxZoom: MAX_ZOOM }).setView([23.4, 53.75], 8);
@@ -912,7 +924,29 @@
       repMap.on('click', function (e) { setPin(e.latlng.lat, e.latlng.lng, false); });
     }
     if (pendingPin) { setPin(pendingPin[0], pendingPin[1], true); pendingPin = null; }
+    if (pendingAbout) { setAbout(pendingAbout); pendingAbout = null; }
   }
+  function setAbout(a) {
+    about = a && a.id ? a : null;
+    // a new alert: start with the choice made in its box (or none)
+    if (about) document.querySelectorAll('input[name=kind]').forEach(function (r) { r.checked = r.value === about.kind; });
+    renderAbout();
+  }
+  function renderAbout() {
+    $('repAbout').hidden = !about;
+    $('kindNone').hidden = !about;   // "No damage here" only makes sense about an alert
+    if (!about) {
+      var none = document.querySelector('input[name=kind][value=none]');
+      if (none) none.checked = false;
+      return;
+    }
+    var bits = [];
+    if (about.zone) bits.push(esc(zoneName(about.zone)));
+    if (about.year) bits.push(esc(about.year));
+    bits.push('<bdi dir="ltr" style="white-space:nowrap">' + esc(about.id.replace(',', ', ')) + '</bdi>');
+    $('repAboutWhere').innerHTML = bits.join(' · ');
+  }
+  $('repAboutClear').addEventListener('click', function () { setAbout(null); });
   function setPin(lat, lon, zoom) {
     pinLatLng = [lat, lon];
     if (pin) pin.setLatLng(pinLatLng);
@@ -944,7 +978,12 @@
     if (!kindEl) { $('repErr').textContent = t('rep.needType'); return; }
     if (!pinLatLng && !place) { $('repErr').textContent = t('rep.needLoc'); return; }
     $('repErr').textContent = '';
-    var lines = [t('msg.header'), t('msg.type') + ': ' + t('rep.o.' + kindEl.value)];
+    var lines = [t('msg.header')];
+    if (about) {
+      lines.push(t('msg.alert') + ': ' + about.id.replace(',', ', ') + (about.year ? ' (' + about.year + ')' : ''));
+      lines.push(location.href.split('#')[0] + '#map/' + about.id);
+    }
+    lines.push(t('msg.type') + ': ' + t('rep.o.' + kindEl.value));
     if (pinLatLng) {
       lines.push(t('msg.location') + ': ' + pinLatLng[0].toFixed(5) + ', ' + pinLatLng[1].toFixed(5));
       lines.push('https://www.google.com/maps?q=' + pinLatLng[0].toFixed(5) + ',' + pinLatLng[1].toFixed(5));
@@ -981,6 +1020,7 @@
   }
   $('againBtn').addEventListener('click', function () {
     $('repForm').reset();
+    setAbout(null);
     pinLatLng = null;
     if (pin) { repMap.removeLayer(pin); pin = null; }
     renderPinInfo();

@@ -48,6 +48,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 | Inspector checks (Real / False alarm), with accuracy calculated live. Visitors see the team's checks without the buttons | `#inspector` | ✅ |
 | Share button and a direct link for every alert | `#map/<lat>,<lng>` | ✅ |
 | Resident damage reports pinned on a map | `#report` | ✅ on: reports go to the team's Microsoft Form (tested 10 December) |
+| Ground reports on unchecked alerts: anyone who has been there taps what they saw (dumped waste, digging, vehicle tracks or no damage), and the report goes to the team with a link to the alert. The map only changes after the team checks it | alert box on `#map` → `#report` | ✅ |
 | Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` | ✅ on: first alert reached a team phone on 10 December |
 | English / Arabic with one button (choice remembered) | all pages | ✅ |
 | Installs on a phone as an app, opens with a weak signal | `manifest.webmanifest`, service worker | ✅ |
@@ -61,7 +62,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 3. **Classify.** A random forest, trained on the alerts the team has checked, decides whether each patch is **dumped waste**, **digging**, **vehicle tracks** or only **moving sand** (shown as Natural sand on the map). Each checked alert gives it at most 10 pixels, so one big alert can't outweigh many small ones. New patches it calls moving sand are dropped. Alerts already on the map keep their place and show the type it gives them, so a checked alert never disappears.
 4. **Publish.** Only new alerts are added to `data/alerts.geojson`, each with the date it was first seen. The website shows them on the map right away.
 5. **Notify.** Each new alert is sent as a free web-push notification only to people who chose that area. Tapping it opens the map at that alert.
-6. **Check and improve.** Inspectors mark alerts Real or False alarm. These checks give the published accuracy figure and become new training data for the classifier.
+6. **Check and improve.** Inspectors mark alerts Real or False alarm. People who have been to an unchecked alert can also report what is there, and the team uses those reports when it checks. The checks give the published accuracy figure and become new training data for the classifier.
 
 ---
 
@@ -71,7 +72,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 2. **Alert map** (`#map`): open any alert and drag the **before/after slider**. Use the Google Earth link to see older imagery of the same spot.
 3. **Past years**: switch the map to *Past years* to see new change sites every year since 2019.
 4. **Checks** (inspectors and the team): open https://robinheera.github.io/desert-sentinel/#inspector once on a device to show the Real / False alarm buttons and the team's tools there. Mark an alert and the accuracy updates at once. Everyone else sees the team's published checks (`data/checks.json`) in each alert's box, without the buttons. `#inspector-off` hides them again.
-5. **Report** (`#report`): pin a piece of damage on the map and send it.
+5. **Report** (`#report`): pin a piece of damage on the map and send it. Or open an alert that says *Not checked yet* and tap what is there (for example **No damage**): the report opens with the alert already filled in.
 6. **Get alerts** (`#alerts`): choose an area and turn on notifications.
 7. Press the language button to switch the whole site to **Arabic**.
 
