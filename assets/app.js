@@ -39,6 +39,14 @@
   var features = [];
   var dataLoaded = false;
   var lastCheck = '';           // date of the last automatic satellite check (written by pipeline/run_detection.py)
+  // Inspector mode: the Real / False alarm buttons and the team's tools show only on devices that
+  // opened the site once with #inspector (#inspector-off hides them again). Everyone else sees the
+  // team's published checks without the buttons.
+  var INSPECTOR_KEY = 'ds-inspector';
+  function readInspector() {
+    try { return localStorage.getItem(INSPECTOR_KEY) === '1'; } catch (e) { return false; }
+  }
+  var inspector = readInspector();
   var VERDICT_KEY = 'desertSentinelVerdicts';
   var verdicts = {};
   try { verdicts = JSON.parse(localStorage.getItem(VERDICT_KEY) || '{}'); } catch (e) { verdicts = {}; }
@@ -212,6 +220,11 @@
     // #map/23.67120,53.65520 opens the map at that alert (links in notifications and shared alerts)
     var parts = (location.hash || '#home').slice(1).split('/');
     var r = parts[0];
+    if (r === 'inspector' || r === 'inspector-off') {
+      setInspector(r === 'inspector');
+      location.replace('#map');
+      return;
+    }
     if (ROUTES.indexOf(r) < 0) r = 'home';
     if (r === 'map' && parts[1]) {
       try { pendingFocus = decodeURIComponent(parts[1]); } catch (e) { pendingFocus = ''; }
@@ -232,7 +245,23 @@
     if (r === 'report') { initRepMap(); setTimeout(function () { repMap.invalidateSize(); }, 60); }
   }
   window.addEventListener('hashchange', route);
+  function showInspector() {
+    $('teamTools').hidden = !inspector;
+    if (map) renderAlerts(false);
+  }
+  function setInspector(on) {
+    inspector = on;
+    try { if (on) localStorage.setItem(INSPECTOR_KEY, '1'); else localStorage.removeItem(INSPECTOR_KEY); } catch (e) {}
+    showInspector();
+  }
+  $('teamTools').hidden = !inspector;
   window.addEventListener('storage', function (e) {
+    if (e.key === INSPECTOR_KEY || e.key === null) {
+      // inspector mode turned on or off in another tab
+      inspector = readInspector();
+      showInspector();
+      if (e.key !== null) return;
+    }
     if (e.key !== null && e.key !== VERDICT_KEY && e.key !== LABEL_KEY) return;
     reloadLocalChecks();
     renderStats();
@@ -633,7 +662,7 @@
       '<button class="btn quiet sm" type="button" data-act="share" data-id="' + id + '">' + esc(t('pop.share')) + '</button>' +
       '<button class="btn quiet sm" type="button" data-act="report" data-id="' + id + '">' + esc(t('pop.report')) + '</button>' +
       '</div>' +
-      '<div class="pop-team">' + esc(t('pop.team')) +
+      (inspector ? '<div class="pop-team">' + esc(t('pop.team')) +
       '<div class="pop-actions">' +
       '<button class="btn real sm" type="button" data-act="real" data-id="' + id + '">' + esc(t('pop.real')) + '</button>' +
       '<button class="btn false sm" type="button" data-act="false" data-id="' + id + '">' + esc(t('pop.false')) + '</button>' +
@@ -646,7 +675,12 @@
       (v ? esc(t('pop.marked')) + ': ' + esc(v === 'real' ? t('pop.real') : t('pop.false')) +
         (lab !== undefined ? ' · ' + esc(t('pop.label')) + ': ' + esc(labelName(lab)) : '')
         : esc(t('pop.notChecked'))) +
-      '</div></div>';
+      '</div>'
+      : '<div class="pop-team">' + (v
+        ? esc(t('pop.checkedBy')) + ': ' + esc(v === 'real' ? t('pop.real') : t('pop.false')) +
+          (v === 'real' && lab !== undefined && lab !== 3 ? ' · ' + esc(labelName(lab)) : '')
+        : esc(t('pop.notChecked'))) + '</div>') +
+      '</div>';
   }
 
   function renderAlerts(fit) {

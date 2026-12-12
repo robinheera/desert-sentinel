@@ -210,11 +210,15 @@
         <span><i class="zone-key"></i><span data-i18n="legend.zone">Area watched</span></span>
         <span id="skipKey" hidden><i class="skip-key"></i><span data-i18n="legend.skip">Not watched: towns and farms</span></span>
       </div>
-      <div class="tools">
-        <label class="btn quiet sm"><span data-i18n="tools.load">Load alerts file</span><input type="file" id="fileInput" accept=".geojson,.json"></label>
-        <button class="btn quiet sm" id="downloadChecks" type="button" data-i18n="tools.checks">Download team checks</button>
-        <button class="btn quiet sm" id="downloadCsv" type="button" data-i18n="tools.download">Download accuracy table</button>
-        <button class="btn quiet sm" id="downloadTraining" type="button" data-i18n="tools.training">Download AI training file</button>
+      <!-- only in inspector mode (#inspector): the team's tools -->
+      <div id="teamTools" hidden>
+        <div class="tools">
+          <label class="btn quiet sm"><span data-i18n="tools.load">Load alerts file</span><input type="file" id="fileInput" accept=".geojson,.json"></label>
+          <button class="btn quiet sm" id="downloadChecks" type="button" data-i18n="tools.checks">Download team checks</button>
+          <button class="btn quiet sm" id="downloadCsv" type="button" data-i18n="tools.download">Download accuracy table</button>
+          <button class="btn quiet sm" id="downloadTraining" type="button" data-i18n="tools.training">Download AI training file</button>
+        </div>
+        <p class="muted small" data-i18n="tools.inspector">Inspector mode is on for this device.</p>
       </div>
       <p class="muted small" id="toolsNote" role="status"></p>
       <div class="hist" id="histBox" hidden>

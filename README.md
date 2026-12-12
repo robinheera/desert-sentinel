@@ -45,7 +45,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 | Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` | ✅ run on real images |
 | Home page: turning globe, newest alert, km² watched, last satellite check | `#home` | ✅ |
 | Alert map with filters, watch-zone outlines (skipped areas in grey) and a before/after slider | `#map` | ✅ |
-| Inspector checks (Real / False alarm), with accuracy calculated live | `#map` | ✅ |
+| Inspector checks (Real / False alarm), with accuracy calculated live. Visitors see the team's checks without the buttons | `#inspector` | ✅ |
 | Share button and a direct link for every alert | `#map/<lat>,<lng>` | ✅ |
 | Resident damage reports pinned on a map | `#report` | ✅ on: reports go to the team's Microsoft Form (tested 10 December) |
 | Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` | ✅ on: first alert reached a team phone on 10 December |
@@ -70,7 +70,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 1. **Home** (`#home`): see the newest alert on the globe, the km² being watched and the date of the last satellite check.
 2. **Alert map** (`#map`): open any alert and drag the **before/after slider**. Use the Google Earth link to see older imagery of the same spot.
 3. **Past years**: switch the map to *Past years* to see new change sites every year since 2019.
-4. **Checks**: mark an alert Real or False alarm and the accuracy updates at once. The team's published checks show here once they are added to `data/checks.json`.
+4. **Checks** (inspectors and the team): open https://robinheera.github.io/desert-sentinel/#inspector once on a device to show the Real / False alarm buttons and the team's tools there. Mark an alert and the accuracy updates at once. Everyone else sees the team's published checks (`data/checks.json`) in each alert's box, without the buttons. `#inspector-off` hides them again.
 5. **Report** (`#report`): pin a piece of damage on the map and send it.
 6. **Get alerts** (`#alerts`): choose an area and turn on notifications.
 7. Press the language button to switch the whole site to **Arabic**.
@@ -163,7 +163,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 2. The settings are at the top of `assets/app.js`: the report form link and an optional team WhatsApp number (for the Report page), and the OneSignal App ID (for alerts). The form link and the App ID are already filled in. If a setting is empty, the site tells visitors that the feature is coming soon.
 3. All English and Arabic text is in `assets/i18n.js`.
 
-Pages: `#home`, `#map`, `#report`, `#alerts`, `#how`, `#about`. A link like `#map/23.67120,53.65520` opens the map at the alert at that latitude and longitude. On the map you can also use **Load alerts file** to open any GeoJSON file.
+Pages: `#home`, `#map`, `#report`, `#alerts`, `#how`, `#about`. A link like `#map/23.67120,53.65520` opens the map at the alert at that latitude and longitude. `#inspector` turns on inspector mode on that device (`#inspector-off` turns it off). In inspector mode the map also has **Load alerts file** to open any GeoJSON file.
 
 ### 2. Automatic pipeline (recommended)
 
@@ -187,14 +187,14 @@ Zones, skip areas, time windows and thresholds are in `pipeline/config.json`. Th
 
 ### 4. Train the classifier
 
-1. Open the alert map (latest alerts or *Past years*). For each alert, use Google Earth's historical imagery to decide what it is.
+1. Open the alert map in inspector mode (`#inspector`), on latest alerts or *Past years*. For each alert, use Google Earth's historical imagery to decide what it is.
 2. Mark it **Real** and pick its type (Dumped waste, Digging, Vehicle tracks), or mark it **False alarm**. Label at least two types. 20 or more of each works best.
 3. Press **Download AI training file** and save it as `data/training.geojson`. Each label keeps the dates it was made in, so the classifier measures it in the right satellite images.
 4. Run the pipeline or the look-back again. It prints how many training pixels each type has, then classifies the alerts.
 
 ### 5. Publish the team's checks
 
-Checks are first saved only on the device that made them. To show them to everyone, press **Download team checks** on the alert map, save the file as `data/checks.json` and commit it. The home page and map then show the checked alerts and the accuracy on any device.
+Checks are first saved only on the device that made them. To show them to everyone, press **Download team checks** on the alert map in inspector mode, save the file as `data/checks.json` and commit it. The home page and map then show the checked alerts and the accuracy on any device.
 
 ### 6. Look back to 2019
 
@@ -203,7 +203,7 @@ python pipeline/lookback.py
 git add data/history.geojson data/history_summary.csv && git commit -m "Look-back results" && git push
 ```
 
-This compares January–March of every year with the year before. On the map, choose **Past years** to see every past change site, a bar per year and a year filter. Check alerts, then press **Download accuracy table** and save it in `proof/`. Settings are under `"lookback"` in `pipeline/config.json`.
+This compares January–March of every year with the year before. On the map, choose **Past years** to see every past change site, a bar per year and a year filter. Check alerts in inspector mode, then press **Download accuracy table** and save it in `proof/`. Settings are under `"lookback"` in `pipeline/config.json`.
 
 ### 7. Free app notifications (OneSignal)
 
