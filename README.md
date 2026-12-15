@@ -61,7 +61,7 @@ Our team photographed the same kinds of damage in the desert near Al Ain. These 
 | Share button, Google Maps directions and a direct link for every alert (the address bar shows it while the alert is open) | `#map/<lat>,<lng>` | ✅ |
 | Resident damage reports pinned on a map. The form button also copies the report, so people only paste it | `#report` | ✅ on: reports go to the team's Microsoft Form (tested 10 December) |
 | AI check and ground reports: an alert the team hasn't checked shows the AI's own check (for example *AI check: Digging*), learned from the team's checks. Anyone who has been there taps what they saw (dumped waste, digging, vehicle tracks, no damage, or cleared now), and on confirmed damage they can report that it has been cleared. The report goes to the team with a link to the alert. The map only changes after the team checks it | alert box on `#map` → `#report` | ✅ |
-| Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` | ✅ on: first alert reached a team phone on 10 December |
+| Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` | ✅ on: first alert reached a team phone on 10 December. 11 devices had signed up by 16 December, counting our own and our testers' test phones |
 | English / Arabic with one button (choice remembered) | all pages | ✅ |
 | Plain words for the people it is for: every number has a one-line explanation (areas also in football pitches), a 3-step guide on the first visit to the map, and install steps with the buttons drawn (on an iPhone they show straight away) | all pages | ✅ |
 | Light and dark mode, a skip link for keyboard users, clear messages when there's no signal, and link previews when the site is shared (WhatsApp and others) | all pages | ✅ |
@@ -126,6 +126,7 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 | New change sites found since 2019 | **217** change sites (2020: 38, 2021: 38, 2022: 34, 2023: 16, 2024: 25, 2025: 26, 2026: 40), down from 1,263 with the towns and farm belt left out. Not yet checked | `data/history_summary.csv` |
 | Real Al Dhafra testers (with consent, no names) | Done: someone who grew up in Al Dhafra, whose father owns a garage in Madinat Zayed, and a civil engineer working on a project in Al Dhafra. Both sent a test report and turned on alerts. The video shows the site before the changes we made from their feedback | `proof/testers/`, [test video](https://www.youtube.com/watch?v=85sOlbf6y2E) |
 | Live alert from a fresh satellite image, received as a notification | Done: an alert from the 10 December run reached a team phone and opened the map | `proof/alerts/` |
+| Devices signed up for alerts | **11** by 16 December (OneSignal's count), counting our own and our testers' test phones | OneSignal dashboard |
 | Partner letters or emails | To be added | `partnership/` |
 
 `data/checks.json` holds the same checks shown live on the website's home page and map.
