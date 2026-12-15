@@ -50,14 +50,14 @@ Our team photographed the same kinds of damage in the desert near Al Ain. These 
 | Feature | Where | Status |
 |---|---|---|
 | Satellite change detection (Sentinel-2, brightness + Bare Soil Index), towns, farms and buildings left out | `earth-engine/change_detection.js` | ✅ run on real images |
-| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py`, `data/training.geojson` | ✅ trained on the team's 49 checked alerts, at most 10 pixels from each so big alerts don't outweigh small ones. After the 15 Dec check, all 58 alerts on the map have a type: 18 vehicle tracks, 6 digging, 5 dumped waste, 29 natural sand (shown in blue, dashed). Its own accuracy is not measured yet |
+| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py`, `data/training.geojson` | ✅ trained on all of the team's checks (81 alerts by 16 Dec), at most 10 pixels from each so big alerts don't outweigh small ones. After the 15 Dec check, all 58 alerts on the map have a type: 18 vehicle tracks, 6 digging, 5 dumped waste, 29 natural sand. **Tested on 29 alerts the team checked only after the AI had labelled them: right on 25 (86%)** |
 | One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Notify is on (first alert sent 10 December). Classify is on: each run gives every alert a type |
 | Weekly automatic check on GitHub, so nobody has to run it | `.github/workflows/weekly-check.yml` | ✅ running: its first run, on 15 Dec, updated the map by itself. It runs every Wednesday (see [Automatic weekly check](#automatic-weekly-check)) |
 | Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` | ✅ run on real images |
 | Home page: turning globe, newest alert, km² watched, last satellite check, and who it helps (inspectors, landowners, residents) | `#home` | ✅ |
 | Alert map with filters and watch-zone outlines (skipped areas in grey). Each alert's box shows the satellite images from before and after side by side, with a ring around the change. Tapping them opens them large, flicking between before and after, or showing either one. The map can also compare them with a slider, or flick between them so anything that changed blinks | `#map` | ✅ |
 | Alert list: sort by change strength, newest, largest or **nearest to you**, and download it as a spreadsheet (CSV) with map links for inspectors | `#map` | ✅ |
-| Inspector checks (Real / False alarm), with accuracy calculated live. Visitors see the team's checks without the buttons | `#inspector` | ✅ |
+| Inspector checks (Real damage / False alarm), with accuracy calculated live. Visitors see the team's checks without the buttons | `#inspector` | ✅ |
 | Share button, Google Maps directions and a direct link for every alert (the address bar shows it while the alert is open) | `#map/<lat>,<lng>` | ✅ |
 | Resident damage reports pinned on a map. The form button also copies the report, so people only paste it | `#report` | ✅ on: reports go to the team's Microsoft Form (tested 10 December) |
 | AI check and ground reports: an alert the team hasn't checked shows the AI's own check (for example *AI check: Digging*), learned from the team's checks. Anyone who has been there taps what they saw (dumped waste, digging, vehicle tracks, no damage, or cleared now), and on confirmed damage they can report that it has been cleared. The report goes to the team with a link to the alert. The map only changes after the team checks it | alert box on `#map` → `#report` | ✅ |
@@ -95,7 +95,7 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 1. **Home** (`#home`): see the newest alert on the globe, the km² being watched and the date of the last satellite check.
 2. **Alert map** (`#map`): open any alert. Its box shows the **before and after** satellite images side by side, with a ring around what changed. Tap them to see them large, **flicking** back and forth so the change blinks; *Compare here* compares them on the map with a slider or flicker. *Directions* opens the route in Google Maps, and the Google Earth link shows sharper older imagery of the same spot. Sort the list by **Nearest to me** to see what is close to you.
 3. **Past years**: switch the map to *Past years* to see new change sites every year since 2019.
-4. **Checks** (inspectors and the team): open https://robinheera.github.io/desert-sentinel/#inspector once on a device to show the Real / False alarm buttons and the team's tools there. Mark an alert and the accuracy updates at once. Everyone else sees the team's published checks (`data/checks.json`) in each alert's box, without the buttons. `#inspector-off` hides them again.
+4. **Checks** (inspectors and the team): open https://robinheera.github.io/desert-sentinel/#inspector once on a device to show the Real damage / False alarm buttons and the team's tools there. Mark an alert and the accuracy updates at once. Everyone else sees the team's published checks (`data/checks.json`) in each alert's box, without the buttons. `#inspector-off` hides them again, and `#inspector-clear` makes that device forget its own checks once they are published.
 5. **Report** (`#report`): pin a piece of damage on the map and send it. Or open an alert that shows an *AI check* and tap what is there (for example **No damage**): the report opens with the alert already filled in.
 6. **Get alerts** (`#alerts`): choose an area and turn on notifications.
 7. Press the language button to switch the whole site to **Arabic**.
@@ -122,6 +122,7 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 | Alerts on the map | **58** in the open desert: 33 kept from earlier runs and 25 new from the pipeline's second run. The 305 earlier alerts inside the towns and farm belt were removed | `data/alerts.geojson` |
 | Before and after images of 3 clear sites | Done | `proof/sites/` |
 | Alerts checked against Google Earth historical imagery | **49 of 50** alerts chosen in advance by a fixed rule were checked: **23 were real damage (47%)** (11 vehicle tracks, 7 dumped waste, 5 digging) and 26 were false alarms. A second team member re-checked 10 of them and agreed on all 9 that could be compared | `proof/alert-check-plan.md`, `proof/desert_sentinel_accuracy.csv` |
+| More checks by the team, 16 December | **32 more** alerts checked in Google Earth's historical imagery, so **all 58 alerts on the map are now checked** (81 checks in all): 31 of the 58 are real damage. The AI had labelled 29 of the 32 before they were checked and was **right on 25 (86%)**: 13 of its 14 damage calls were real damage, and 12 of its 15 moving-sand calls were moving sand (the other 3 were vehicle tracks) | `data/checks.json`, `data/training.geojson` |
 | New change sites found since 2019 | **217** change sites (2020: 38, 2021: 38, 2022: 34, 2023: 16, 2024: 25, 2025: 26, 2026: 40), down from 1,263 with the towns and farm belt left out. Not yet checked | `data/history_summary.csv` |
 | Real Al Dhafra testers (with consent, no names) | Done: someone who grew up in Al Dhafra, whose father owns a garage in Madinat Zayed, and a civil engineer working on a project in Al Dhafra. Both sent a test report and turned on alerts. The video shows the site before the changes we made from their feedback | `proof/testers/`, [test video](https://www.youtube.com/watch?v=85sOlbf6y2E) |
 | Live alert from a fresh satellite image, received as a notification | Done: an alert from the 10 December run reached a team phone and opened the map | `proof/alerts/` |
@@ -149,7 +150,7 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 - Moving sand can look like change. The classifier and inspector feedback reduce these false alarms, but don't remove all of them.
 - The towns and the farm belt are not watched, so damage inside them isn't flagged.
 - Clouds and dust can delay a fresh image of a zone.
-- Accuracy depends on how many alerts the team has labelled. Our figure (47% real damage) comes from 49 alerts checked by one team member in Google Earth, not on the ground. A second team member re-checked 10 and agreed on all 9 that could be compared.
+- Accuracy depends on how many alerts the team has labelled. Our figure (47% real damage) comes from 49 alerts checked by one team member in Google Earth, not on the ground. A second team member re-checked 10 and agreed on all 9 that could be compared. The 32 more checked on 16 December were also checked in Google Earth, not on the ground.
 - An alert means "go and look", not proof of a violation. An inspector still has to confirm it on the ground.
 
 ## Privacy
@@ -187,7 +188,7 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 2. The settings are at the top of `assets/app.js`: the report form link and an optional team WhatsApp number (for the Report page), and the OneSignal App ID (for alerts). The form link and the App ID are already filled in. If a setting is empty, the site tells visitors that the feature is coming soon.
 3. All English and Arabic text is in `assets/i18n.js`.
 
-Pages: `#home`, `#map`, `#report`, `#alerts`, `#how`, `#about`. A link like `#map/23.67120,53.65520` opens the map at the alert at that latitude and longitude. `#inspector` turns on inspector mode on that device (`#inspector-off` turns it off). In inspector mode the map also has **Load alerts file** to open any GeoJSON file.
+Pages: `#home`, `#map`, `#report`, `#alerts`, `#how`, `#about`. A link like `#map/23.67120,53.65520` opens the map at the alert at that latitude and longitude. `#inspector` turns on inspector mode on that device (`#inspector-off` turns it off, and `#inspector-clear` forgets that device's own checks). In inspector mode the map also has **Load alerts file** to open any GeoJSON file.
 
 ### 2. Automatic pipeline (recommended)
 
@@ -225,13 +226,13 @@ If a run fails, GitHub emails the person who set it up. Keys never go in the rep
 ### 4. Train the classifier
 
 1. Open the alert map in inspector mode (`#inspector`), on latest alerts or *Past years*. For each alert, use Google Earth's historical imagery to decide what it is.
-2. Mark it **Real** and pick its type (Dumped waste, Digging, Vehicle tracks), or mark it **False alarm**. Label at least two types. 20 or more of each works best.
+2. Mark it **Real damage** and pick its type (Dumped waste, Digging, Vehicle tracks), or mark it **False alarm** if there is no damage. These buttons say what is on the ground, not whether the AI was right. Label at least two types. 20 or more of each works best.
 3. Press **Download AI training file** and save it as `data/training.geojson`. Each label keeps the dates it was made in, so the classifier measures it in the right satellite images.
 4. Run the pipeline or the look-back again. It prints how many training pixels each type has, then classifies the alerts.
 
 ### 5. Publish the team's checks
 
-Checks are first saved only on the device that made them. To show them to everyone, press **Download team checks** on the alert map in inspector mode, save the file as `data/checks.json` and commit it. The home page and map then show the checked alerts and the accuracy on any device.
+Checks are first saved only on the device that made them. To show them to everyone, press **Download team checks** on the alert map in inspector mode, save the file as `data/checks.json` and commit it. The home page and map then show the checked alerts and the accuracy on any device. Then open the site with `#inspector-clear` on the device that made the checks, so it shows the published checks instead of its own copy.
 
 ### 6. Look back to 2019
 

@@ -250,8 +250,9 @@
     // #map/23.67120,53.65520 opens the map at that alert (links in notifications and shared alerts)
     var parts = (location.hash || '#home').slice(1).split('/');
     var r = parts[0];
-    if (r === 'inspector' || r === 'inspector-off') {
-      setInspector(r === 'inspector');
+    if (r === 'inspector' || r === 'inspector-off' || r === 'inspector-clear') {
+      if (r === 'inspector-clear') clearDeviceChecks();
+      setInspector(r !== 'inspector-off');
       location.replace('#map');
       return;
     }
@@ -282,6 +283,12 @@
   function showInspector() {
     $('teamTools').hidden = !inspector;
     if (map) renderAlerts(false);
+  }
+  // #inspector-clear: forget the checks saved on this device (after they are published in data/checks.json),
+  // so this device shows the published checks again instead of its own copy
+  function clearDeviceChecks() {
+    verdicts = {}; labels = {};
+    try { localStorage.removeItem(VERDICT_KEY); localStorage.removeItem(LABEL_KEY); } catch (e) {}
   }
   function setInspector(on) {
     inspector = on;

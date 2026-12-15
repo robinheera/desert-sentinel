@@ -1,22 +1,53 @@
 {
- "updated": "2026-12-12",
+ "updated": "2026-12-16",
  "checks": {
+  "23.06970,53.77940": {
+   "verdict": "false"
+  },
+  "23.07112,53.80729": {
+   "verdict": "false"
+  },
   "23.07114,53.80730": {
    "verdict": "false"
   },
   "23.07267,53.74046": {
    "verdict": "false"
   },
+  "23.07340,53.74009": {
+   "verdict": "false"
+  },
+  "23.07384,53.80969": {
+   "verdict": "real",
+   "type": "tracks"
+  },
+  "23.07497,53.81031": {
+   "verdict": "false"
+  },
+  "23.07765,53.86530": {
+   "verdict": "real",
+   "type": "digging"
+  },
   "23.07769,53.84280": {
    "verdict": "false"
   },
+  "23.07782,53.82642": {
+   "verdict": "real",
+   "type": "tracks"
+  },
   "23.07986,53.86863": {
+   "verdict": "real",
+   "type": "digging"
+  },
+  "23.07999,53.87531": {
    "verdict": "real",
    "type": "digging"
   },
   "23.08382,53.74066": {
    "verdict": "real",
    "type": "dump"
+  },
+  "23.08455,53.78686": {
+   "verdict": "false"
   },
   "23.08511,53.86553": {
    "verdict": "false"
@@ -45,6 +76,16 @@
   "23.10012,53.78004": {
    "verdict": "false"
   },
+  "23.10418,53.85411": {
+   "verdict": "false"
+  },
+  "23.62275,53.64523": {
+   "verdict": "real",
+   "type": "digging"
+  },
+  "23.63321,53.67853": {
+   "verdict": "false"
+  },
   "23.63355,53.67740": {
    "verdict": "false"
   },
@@ -55,11 +96,26 @@
    "verdict": "real",
    "type": "digging"
   },
+  "23.63679,53.67526": {
+   "verdict": "real",
+   "type": "dump"
+  },
   "23.63697,53.67547": {
    "verdict": "real",
    "type": "dump"
   },
+  "23.63721,53.67724": {
+   "verdict": "false"
+  },
+  "23.66837,53.62186": {
+   "verdict": "real",
+   "type": "tracks"
+  },
   "23.66937,53.62480": {
+   "verdict": "real",
+   "type": "tracks"
+  },
+  "23.66971,53.62596": {
    "verdict": "real",
    "type": "tracks"
   },
@@ -74,6 +130,20 @@
   "23.67088,53.76003": {
    "verdict": "real",
    "type": "dump"
+  },
+  "23.67153,53.63181": {
+   "verdict": "false"
+  },
+  "23.67262,53.63532": {
+   "verdict": "false"
+  },
+  "23.67360,53.63005": {
+   "verdict": "real",
+   "type": "tracks"
+  },
+  "23.67410,53.62998": {
+   "verdict": "real",
+   "type": "tracks"
   },
   "23.67819,53.71700": {
    "verdict": "false"
@@ -99,9 +169,16 @@
   "23.69170,53.62718": {
    "verdict": "false"
   },
+  "23.69184,53.62690": {
+   "verdict": "real",
+   "type": "tracks"
+  },
   "23.69209,53.62626": {
    "verdict": "real",
    "type": "tracks"
+  },
+  "23.69212,53.71318": {
+   "verdict": "false"
   },
   "23.69255,53.62527": {
    "verdict": "real",
@@ -132,6 +209,13 @@
    "verdict": "real",
    "type": "dump"
   },
+  "23.70244,53.68959": {
+   "verdict": "false"
+  },
+  "23.70250,53.64887": {
+   "verdict": "real",
+   "type": "digging"
+  },
   "23.70310,53.65135": {
    "verdict": "false"
   },
@@ -142,14 +226,34 @@
   "23.70321,53.65136": {
    "verdict": "false"
   },
+  "23.70437,53.64941": {
+   "verdict": "false"
+  },
+  "23.70523,53.75383": {
+   "verdict": "real"
+  },
   "23.70550,53.65284": {
+   "verdict": "false"
+  },
+  "23.70573,53.65322": {
    "verdict": "false"
   },
   "23.70600,53.65361": {
    "verdict": "false"
   },
+  "23.70611,53.65031": {
+   "verdict": "real",
+   "type": "tracks"
+  },
+  "23.70655,53.75508": {
+   "verdict": "false"
+  },
   "23.70857,53.75765": {
    "verdict": "false"
+  },
+  "23.71167,53.76134": {
+   "verdict": "real",
+   "type": "tracks"
   },
   "23.71220,53.67711": {
    "verdict": "real",
@@ -160,6 +264,13 @@
    "type": "tracks"
   },
   "23.71442,53.76450": {
+   "verdict": "real",
+   "type": "tracks"
+  },
+  "23.71636,53.63451": {
+   "verdict": "false"
+  },
+  "23.71651,53.63293": {
    "verdict": "real",
    "type": "tracks"
   },
