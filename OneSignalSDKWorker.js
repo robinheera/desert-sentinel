@@ -8,7 +8,7 @@ try {
   // OneSignal not reachable: the app still works, just without notifications.
 }
 
-var CACHE = 'desert-sentinel-v4';
+var CACHE = 'desert-sentinel-v5';
 var FILES = ['./', 'index.html', 'assets/style.css', 'assets/app.js', 'assets/i18n.js', 'assets/globe.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'data/alerts.geojson', 'data/checks.json', 'data/overlays.json', 'pipeline/config.json'];

@@ -109,6 +109,10 @@ def send(api_key, body):
     except urllib.error.HTTPError as e:
         print(f"OneSignal error {e.code}: {e.read().decode('utf-8', 'replace')[:300]}")
         return False
+    except (OSError, ValueError) as e:
+        # no connection or an odd reply: this alert is tried again next run, and the map is still saved
+        print(f"OneSignal could not be reached: {e}")
+        return False
     if not result.get("id"):
         # Accepted, but nobody has chosen this area yet.
         print(f"  no subscribers for this area yet ({result.get('errors')})")

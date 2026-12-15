@@ -782,7 +782,7 @@
     var v = verdictOf(idOf(p));
     if (v === 'real') return '#2e7d32';
     if (v === 'false') return '#9e9e9e';
-    if (typeKey(p) === 'natural sand') return '#b08a55';   // the AI thinks it is only moving sand
+    if (typeKey(p) === 'natural sand') return '#3f51b5';   // the AI thinks it is only moving sand: blue, so it still shows on the desert
     return { high: '#c62828', mid: '#e67e22', low: '#c9a00a' }[level(p)];
   }
 
@@ -933,11 +933,11 @@
 
     shown.forEach(function (f) {
       var p = f.properties, id = idOf(p), v = verdictOf(id), c = colorFor(p), sand = aiSand(p);
-      var fill = sand ? 0.12 : 0.3, dotFill = sand ? 0.15 : 0.45;
+      var fill = sand ? 0.25 : 0.3, dotFill = sand ? 0.3 : 0.45;
       var layer = L.geoJSON(f, {
-        style: { color: c, weight: sand ? 2 : 3, dashArray: sand ? '5 5' : null, fillOpacity: toggle.checked ? 0 : fill, baseFill: fill },
+        style: { color: c, weight: 3, dashArray: sand ? '6 4' : null, fillOpacity: toggle.checked ? 0 : fill, baseFill: fill },
         pointToLayer: function (feat, ll) {
-          return L.circleMarker(ll, { radius: 9, color: c, weight: sand ? 2 : 3, dashArray: sand ? '4 4' : null, fillOpacity: toggle.checked ? 0 : dotFill, baseFill: dotFill });
+          return L.circleMarker(ll, { radius: 9, color: c, weight: 3, dashArray: sand ? '4 3' : null, fillOpacity: toggle.checked ? 0 : dotFill, baseFill: dotFill });
         }
       });
       layer.bindPopup(function () { return popupHtml(p, f); }, opts);

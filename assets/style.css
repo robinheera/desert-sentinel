@@ -477,8 +477,8 @@ html[dir=rtl] .snap-cmp::after { content: " \2039"; }
   .leaflet-container.pop-open .leaflet-control-container { display: none; }
 }
 /* alerts the AI thinks are only moving sand: faint, so likely damage stands out */
-.alert-item.sand { border-inline-start-color: #b08a55; }
-.sand-key { box-sizing: border-box; background: transparent; border: 2px dashed #b08a55; }
+.alert-item.sand { border-inline-start-color: light-dark(#3f51b5, #8c9eff); }
+.sand-key { box-sizing: border-box; background: rgb(63 81 181 / 0.25); border: 2px dashed light-dark(#3f51b5, #8c9eff); }
 /* list tools: sorting note, download, distance */
 .sort-note { margin-top: 6px; }
 .sort-note:empty { display: none; }
