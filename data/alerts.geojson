@@ -1,6 +1,6 @@
 {
  "type": "FeatureCollection",
- "last_check": "2026-12-12",
+ "last_check": "2026-12-15",
  "features": [
   {
    "type": "Feature",
@@ -1625,7 +1625,7 @@
     "after_period": "2026-09-01 to 2026-11-30",
     "area_m2": 33844.0,
     "before_period": "2025-09-01 to 2025-11-30",
-    "class_name": "digging",
+    "class_name": "tracks",
     "confidence": 0.5334059588023485,
     "count": 338,
     "d_bare_soil": -0.08094136381077009,
@@ -3449,7 +3449,7 @@
     "after_period": "2026-09-01 to 2026-11-30",
     "area_m2": 2403.0,
     "before_period": "2025-09-01 to 2025-11-30",
-    "class_name": "digging",
+    "class_name": "tracks",
     "confidence": 0.4107647174078158,
     "count": 24,
     "d_bare_soil": -0.050259315849377144,
