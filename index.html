@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b5f63">
@@ -17,8 +17,21 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Desert Sentinel">
+<!-- link previews in WhatsApp, X, LinkedIn and others -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Desert Sentinel">
+<meta property="og:title" content="Desert Sentinel: satellite alerts for Al Dhafra's desert">
+<meta property="og:description" content="Free satellite alerts for new dumping, digging and vehicle damage in Al Dhafra's desert. See the map, report what you see, and get alerts for your area.">
+<meta property="og:url" content="https://robinheera.github.io/desert-sentinel/">
+<meta property="og:image" content="https://robinheera.github.io/desert-sentinel/icons/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Desert Sentinel: a satellite watching Al Dhafra's dunes">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
+<button class="skip" id="skipBtn" type="button" data-i18n="skip">Skip to content</button>
+<noscript><p class="noscript">Desert Sentinel needs JavaScript to show its pages, map and alerts. · يحتاج حارس الصحراء إلى JavaScript لعرض صفحاته وخريطته وتنبيهاته.</p></noscript>
 
 <header class="site-header">
   <div class="wrap header-row">
@@ -39,7 +52,7 @@
   </div>
 </header>
 
-<main>
+<main id="main" tabindex="-1">
 <!-- ================= HOME ================= -->
 <section class="page" id="page-home">
   <div class="hero">
@@ -132,14 +145,25 @@
     </div>
   </div>
 
+  <div class="section" id="whoHelps">
+    <div class="wrap">
+      <h2 data-i18n="who.title">Who it helps</h2>
+      <div class="grid g3">
+        <div class="card"><h3 data-i18n="who.1.t"></h3><p data-i18n="who.1.d"></p></div>
+        <div class="card"><h3 data-i18n="who.2.t"></h3><p data-i18n="who.2.d"></p></div>
+        <div class="card"><h3 data-i18n="who.3.t"></h3><p data-i18n="who.3.d"></p></div>
+      </div>
+    </div>
+  </div>
+
   <div class="section">
     <div class="wrap">
       <h2 data-i18n="stats.title">Latest results</h2>
       <div class="stats">
-        <div class="stat"><b id="hAlerts">–</b><span data-i18n="stats.alerts">alerts found</span></div>
-        <div class="stat"><b id="hArea">–</b><span data-i18n="stats.area">m² of changed ground</span></div>
-        <div class="stat"><b id="hWatched">–</b><span data-i18n="stats.watched">km² of desert watched</span></div>
-        <div class="stat"><b id="hUpdated">–</b><span data-i18n="stats.updated">last satellite check</span></div>
+        <div class="stat"><b id="hAlerts">–</b><span data-i18n="stats.alerts">alerts found</span><small class="stat-hint" data-i18n="stats.alerts.h"></small></div>
+        <div class="stat"><b id="hArea">–</b><span data-i18n="stats.area">m² of changed ground</span><small class="stat-hint" id="hAreaHint"></small></div>
+        <div class="stat"><b id="hWatched">–</b><span data-i18n="stats.watched">km² of desert watched</span><small class="stat-hint" data-i18n="stats.watched.h"></small></div>
+        <div class="stat"><b id="hUpdated">–</b><span data-i18n="stats.updated">last satellite check</span><small class="stat-hint" data-i18n="stats.updated.h"></small></div>
       </div>
       <p class="note" id="hNote" data-i18n="stats.empty"></p>
       <p class="note" id="hChecks" hidden></p>
@@ -167,6 +191,8 @@
     <aside class="panel">
       <h1 data-i18n="map.title">Alert map</h1>
       <p class="sub" data-i18n="map.sub"></p>
+      <p class="sub map-updated" id="mapUpdated"></p>
+      <button class="linkish guide-open" type="button" id="mapGuideOpen" data-i18n="guide.title">How to use this map</button>
       <div class="view-switch">
         <label class="lbl" for="fView" data-i18n="view.label">Show</label>
         <select id="fView">
@@ -175,10 +201,10 @@
         </select>
       </div>
       <div class="mini">
-        <div class="stat"><b id="sShown">0</b><span data-i18n="m.shown">alerts shown</span></div>
-        <div class="stat"><b id="sArea">0</b><span data-i18n="m.area">m² flagged</span></div>
-        <div class="stat"><b id="sChecked">0</b><span data-i18n="m.checked">checked by team</span></div>
-        <div class="stat"><b id="sAcc">–</b><span data-i18n="m.acc">accuracy</span></div>
+        <div class="stat"><b id="sShown">0</b><span data-i18n="m.shown">alerts shown</span><small class="stat-hint" data-i18n="m.shown.h"></small></div>
+        <div class="stat"><b id="sArea">0</b><span data-i18n="m.area">m² of changed ground</span><small class="stat-hint" id="sAreaHint"></small></div>
+        <div class="stat"><b id="sChecked">0</b><span data-i18n="m.checked">checked by our team</span><small class="stat-hint" data-i18n="m.checked.h"></small></div>
+        <div class="stat"><b id="sAcc">–</b><span data-i18n="m.acc">were real damage</span><small class="stat-hint" data-i18n="m.acc.h"></small></div>
       </div>
       <p class="note skip-note" id="skipNote" hidden data-i18n="m.skipNote">Grey areas are towns and farms. They are not watched, because the ground there changes for normal reasons.</p>
       <details class="filters" open>
@@ -194,22 +220,33 @@
         <label class="lbl" for="fStatus" data-i18n="f.status">Status</label>
         <select id="fStatus">
           <option value="" data-i18n="f.all">All</option>
-          <option value="unchecked" data-i18n="f.unchecked">Not checked yet</option>
+          <option value="unchecked" data-i18n="f.unchecked">AI check only</option>
           <option value="real" data-i18n="f.real">Confirmed</option>
           <option value="false" data-i18n="f.false">False alarm</option>
         </select>
-        <label class="lbl" for="fConf"><span data-i18n="f.conf">Minimum confidence</span>: <span id="fConfVal">0</span>%</label>
+        <label class="lbl" for="fConf"><span data-i18n="f.conf">Minimum change strength</span>: <span id="fConfVal">0</span>%</label>
         <input type="range" id="fConf" min="0" max="100" step="5" value="0">
+        <label class="lbl" for="fSort" data-i18n="sort.label">Sort the list by</label>
+        <select id="fSort">
+          <option value="conf" data-i18n="sort.conf">Strongest change first</option>
+          <option value="new" data-i18n="sort.new">Newest first</option>
+          <option value="big" data-i18n="sort.big">Largest first</option>
+          <option value="near" data-i18n="sort.near">Nearest to me</option>
+        </select>
+        <p class="muted small sort-note" id="sortNote" role="status"></p>
       </details>
       <div class="legend">
-        <span data-i18n="legend.conf">Confidence</span>
-        <span><i class="dot" style="background:var(--red)"></i><span data-i18n="legend.high">High</span></span>
+        <span data-i18n="legend.conf">Change strength</span>
+        <span><i class="dot" style="background:var(--red)"></i><span data-i18n="legend.high">Strong</span></span>
         <span><i class="dot" style="background:var(--orange)"></i><span data-i18n="legend.mid">Medium</span></span>
-        <span><i class="dot" style="background:var(--yellow)"></i><span data-i18n="legend.low">Low</span></span>
+        <span><i class="dot" style="background:var(--yellow)"></i><span data-i18n="legend.low">Weak</span></span>
         <span><i class="dot" style="background:var(--green)"></i><span data-i18n="legend.confirmed">Confirmed</span></span>
+        <span><i class="dot" style="background:#9e9e9e"></i><span data-i18n="legend.false">False alarm</span></span>
+        <span><i class="dot sand-key"></i><span data-i18n="legend.sand">AI: probably moving sand</span></span>
         <span><i class="zone-key"></i><span data-i18n="legend.zone">Area watched</span></span>
         <span id="skipKey" hidden><i class="skip-key"></i><span data-i18n="legend.skip">Not watched: towns and farms</span></span>
       </div>
+      <p class="legend-hint" data-i18n="legend.hint"></p>
       <!-- only in inspector mode (#inspector): the team's tools -->
       <div id="teamTools" hidden>
         <div class="tools">
@@ -226,11 +263,22 @@
         <div id="histBars"></div>
         <p class="muted small" data-i18n="hist.note"></p>
       </div>
+      <div class="list-tools"><button class="btn quiet sm" id="dlList" type="button" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="list.download">Download this list (CSV)</span></button></div>
       <div id="list"></div>
     </aside>
     <div class="map-wrap" dir="ltr">
       <div class="map-box">
         <div id="map"></div>
+        <!-- first visit: how to use the map, until "Got it" or the first alert opened -->
+        <div class="mapguide" id="mapGuide" hidden>
+          <b data-i18n="guide.title">How to use this map</b>
+          <ol>
+            <li data-i18n="guide.1">Tap a coloured shape on the map, or an alert in the list.</li>
+            <li data-i18n="guide.2">See the satellite photos from before and after. The ring shows what changed.</li>
+            <li data-i18n="guide.3">Been there? Tell us what you saw. It helps us correct the AI.</li>
+          </ol>
+          <button class="btn sm" type="button" id="mapGuideOk" data-i18n="guide.ok">Got it</button>
+        </div>
         <div class="divider" id="divider"></div>
         <div class="side-label" id="labelLeft"></div>
         <div class="side-label" id="labelRight"></div>
@@ -278,6 +326,7 @@
             <label class="choice"><input type="radio" name="kind" value="tracks"><span data-i18n="rep.o.tracks">Vehicle tracks or damage</span></label>
             <label class="choice"><input type="radio" name="kind" value="other"><span data-i18n="rep.o.other">Something else</span></label>
             <label class="choice" id="kindNone" hidden><input type="radio" name="kind" value="none"><span data-i18n="rep.o.none">No damage here (false alarm)</span></label>
+            <label class="choice" id="kindCleared" hidden><input type="radio" name="kind" value="cleared"><span data-i18n="rep.o.cleared">It was here, but it has been cleared</span></label>
           </div>
         </div>
         <div class="step">
@@ -338,7 +387,7 @@
           <p class="small ok-text" id="installedNote" hidden></p>
           <div class="howto" id="installHow" hidden>
             <p class="howto-title" data-i18n="al.howTitle"></p>
-            <p id="installHowMain"></p>
+            <div id="installHowMain"></div>
             <details>
               <summary data-i18n="al.otherDevices"></summary>
               <ul id="installHowOther"></ul>
@@ -429,12 +478,12 @@
     <p data-i18n="ab.lead"></p>
   </div></div>
   <div class="section"><div class="wrap grid g2">
-    <div class="card"><h3 data-i18n="ab.team">Team</h3><p style="margin-top:8px" data-i18n="ab.teamTodo"></p></div>
+    <div class="card"><h3 data-i18n="ab.team">Team</h3><p style="margin-top:8px" data-i18n="ab.teamD"></p></div>
     <div class="card"><h3 data-i18n="ab.privacy">Privacy</h3><p style="margin-top:8px" data-i18n="ab.privacyD"></p></div>
     <div class="card"><h3 data-i18n="ab.sources">Sources</h3>
       <ul class="steps" style="margin-top:8px">
-        <li><a target="_blank" rel="noopener" href="https://gulfnews.com/uae/environment/abu-dhabi-fines-company-dh150000-for-repeatedly-damaging-rare-desert-formations-1.500706311">Gulf News: Al Barqa fine</a></li>
-        <li><a target="_blank" rel="noopener" href="https://www.khaleejtimes.com/uae/abu-dhabi/dispose-of-your-waste-properly-or-face-fines-of-up-to-dh100000-in-uae">Khaleej Times: Al Dhafra Deserves campaign</a></li>
+        <li><a target="_blank" rel="noopener" href="https://gulfnews.com/uae/environment/abu-dhabi-fines-company-dh150000-for-repeatedly-damaging-rare-desert-formations-1.500706311" data-i18n="ab.src1">Gulf News: Al Barqa fine</a></li>
+        <li><a target="_blank" rel="noopener" href="https://www.khaleejtimes.com/uae/abu-dhabi/dispose-of-your-waste-properly-or-face-fines-of-up-to-dh100000-in-uae" data-i18n="ab.src2">Khaleej Times: Al Dhafra Deserves campaign</a></li>
       </ul>
     </div>
     <div class="card"><h3 data-i18n="ab.data">Data and tools</h3>
@@ -449,7 +498,7 @@
       </ul>
       <h3 style="margin-top:16px" data-i18n="ab.ai">AI tools used</h3>
       <p style="margin-top:6px" dir="ltr">Claude (Anthropic)</p>
-      <p style="margin-top:14px"><a id="repoLink" target="_blank" rel="noopener" href="https://github.com/" data-i18n="ab.code">Source code on GitHub</a></p>
+      <p style="margin-top:14px"><a id="repoLink" target="_blank" rel="noopener" href="https://github.com/robinheera/desert-sentinel" data-i18n="ab.code">Source code on GitHub</a></p>
     </div>
   </div></div>
 </section>
@@ -467,7 +516,7 @@
   </div>
 </footer>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="assets/i18n.js"></script>
 <script src="assets/globe.js"></script>
 <script src="assets/app.js"></script>

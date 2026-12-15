@@ -188,7 +188,7 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 .leaflet-container { font: inherit; }
 .leaflet-popup-content { font-size: 14px; line-height: 1.55; margin: 14px 18px; }
 .pop-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.pop-team { margin-top: 10px; padding-top: 8px; border-top: 1px solid #e3d8c5; font-size: 12px; color: #675d51; }
+.pop-team { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 
 /* ---------- report ---------- */
 .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -207,8 +207,8 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .err { color: var(--red); font-size: 14px; min-height: 20px; margin-top: 6px; }
 .ready pre {
-  white-space: pre-wrap; background: var(--sand); border: 1px solid var(--line); border-radius: 10px;
-  padding: 12px; font: 14px/1.6 inherit; margin: 12px 0;
+  white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sand); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px; font-family: inherit; font-size: 14px; line-height: 1.6; margin: 12px 0;
 }
 
 /* ---------- alerts page ---------- */
@@ -440,11 +440,82 @@ html[lang=ar] .hero-art.g-narrow .g-tag { font-size: 11px; }
 .snap svg polygon, .snap svg ellipse { fill: none; stroke: #ff2bd6; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .snap-label { position: absolute; bottom: 5px; inset-inline-start: 5px; background: rgba(20,18,15,.82); color: #fff; font-size: 11px; line-height: 1.35; padding: 1px 6px; border-radius: 5px; }
 .snaps:focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px; border-radius: 9px; }
-.snap-note { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11.5px; line-height: 1.4; color: #675d51; margin-bottom: 6px; }
+.snap-note { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11.5px; line-height: 1.4; color: var(--muted); margin-bottom: 6px; }
 .snap-cmp { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .snap-cmp::after { content: " \203A"; }
 html[dir=rtl] .snap-cmp::after { content: " \2039"; }
+.pop-ai { line-height: 1.45; }
+.pop-ai b { color: var(--ink); }
+
+/* the before/after viewer: an alert's two pictures, large */
+.snapview { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(20, 18, 15, .74); }
+.sv-box { width: min(560px, 100%); max-height: 100%; overflow: auto; background: var(--bg); color: var(--ink); border-radius: var(--radius); padding: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+.sv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.sv-head h3 { margin: 0; font-size: 17px; line-height: 1.3; }
+.sv-x { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--sand-2); color: var(--ink); font-size: 26px; line-height: 1; cursor: pointer; }
+.sv-x:focus-visible, .sv-modes button:focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px; }
+.sv-frame { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #eadcc4; }
+.sv-frame .sv-pic { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; box-shadow: none; visibility: hidden; }
+.sv-frame .sv-pic.on { visibility: visible; }
+.sv-frame .sv-pic svg ellipse { stroke-width: 3; }
+.sv-frame .snap-label { bottom: 8px; inset-inline-start: 8px; font-size: 14px; padding: 2px 9px; }
+.sv-modes { display: flex; gap: 6px; margin: 10px 0 4px; }
+.sv-modes .btn { flex: 1; justify-content: center; }
+.sv-hint, .sv-dates { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.sv-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 /* compare: slider or flicker */
 .cmp-mode { display: inline-flex; gap: 4px; }
 .compare-bar:not(.on) .cmp-mode { display: none; }
 .flick-label { left: 50%; transform: translateX(-50%); font-size: 14px; padding: 5px 12px; }
+
+/* alert boxes follow the light or dark theme, like the rest of the site */
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--bg); color: var(--ink); }
+.leaflet-popup-content a { color: var(--brand); }
+.leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+/* phones and tablets: the map's buttons step aside while an alert's box is open, so they never cover it */
+@media (max-width: 860px) {
+  .leaflet-container.pop-open .leaflet-control-container { display: none; }
+}
+/* alerts the AI thinks are only moving sand: faint, so likely damage stands out */
+.alert-item.sand { border-inline-start-color: #b08a55; }
+.sand-key { box-sizing: border-box; background: transparent; border: 2px dashed #b08a55; }
+/* list tools: sorting note, download, distance */
+.sort-note { margin-top: 6px; }
+.sort-note:empty { display: none; }
+.list-tools { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.list-tools .btn svg { flex: none; }
+.away { color: var(--brand); font-weight: 600; white-space: nowrap; }
+/* the map library couldn't load (no signal or blocked) */
+.map-fail { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: var(--sand); color: var(--ink); }
+/* keyboard users: skip past the menu */
+.skip {
+  position: absolute; z-index: 4000; top: 8px; inset-inline-start: 8px; transform: translateY(-300%);
+  padding: 10px 16px; border-radius: 10px; border: 2px solid var(--ochre); background: var(--bg); color: var(--ink);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.skip:focus { transform: none; }
+main:focus { outline: none; }
+.noscript { margin: 0; padding: 14px max(4vw, 16px); background: #fff3cd; color: #5c4400; font-weight: 600; }
+.panel .map-updated { margin-top: -10px; font-weight: 600; }
+.panel .map-updated:empty { display: none; }
+/* plain words: a short line under each number */
+.stat-hint { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.mini .stat-hint { font-size: 12px; }
+.stat-hint:empty { display: none; }
+.legend-hint { margin: -4px 0 12px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+/* first visit to the map: how to use it */
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--brand); text-decoration: underline; cursor: pointer; }
+.panel .guide-open { display: inline-block; margin: -6px 0 14px; font-size: 14px; font-weight: 600; }
+.mapguide {
+  position: absolute; z-index: 1100; bottom: 14px; left: 50%; transform: translateX(-50%);
+  width: min(380px, calc(100% - 24px)); box-sizing: border-box;
+  background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px 16px; box-shadow: var(--shadow); font-size: 14px; line-height: 1.45;
+}
+.mapguide ol { margin: 8px 0 12px; padding-inline-start: 20px; display: grid; gap: 4px; }
+.mapguide b { font-size: 15px; }
+/* install steps */
+.how-steps { margin: 6px 0 0; padding-inline-start: 22px; display: grid; gap: 6px; }
+.how-steps .step-ic { vertical-align: -4px; margin: 0 2px; color: var(--brand); }
+#installHowOther > li { margin-top: 10px; }
+#installHowOther > li > b { display: block; }

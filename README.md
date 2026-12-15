@@ -8,6 +8,8 @@ Built for the **Tatweer Hackathon, Edition 2, Track 1: Environment**.
 
 🗺️ **Jump straight to the alert map:** https://robinheera.github.io/desert-sentinel/#map
 
+🎥 **Tester video:** https://www.youtube.com/watch?v=85sOlbf6y2E (two testers on their own phones, recorded before the changes we made from their feedback)
+
 ---
 
 ## Summary
@@ -24,6 +26,14 @@ Al Dhafra's desert is being damaged by dumped construction and other waste, ille
 - The **"Al Dhafra Deserves"** campaign has targeted random dumping and damage to the landscape across the region ([Khaleej Times](https://www.khaleejtimes.com/uae/abu-dhabi/dispose-of-your-waste-properly-or-face-fines-of-up-to-dh100000-in-uae)).
 
 Today, damage is found through campaigns, inspection teams and chance sightings. **Al Dhafra is too large to patrol**, so damage is often found late, after it can't be undone, or not at all.
+
+### What it looks like on the ground
+
+Our team photographed the same kinds of damage in the desert near Al Ain. These places are outside our watch zones, so they are not alerts on the map, but they show what the satellites look for:
+
+| Dumped construction waste | Vehicle tracks churning the sand | Tracks, and gravel dumped on the dunes |
+|---|---|---|
+| ![Concrete blocks, broken pallets and rubble dumped on the sand, near Al Ain](proof/ground/dumped-waste-al-ain.jpg) | ![Dozens of tyre tracks churning a strip of desert, near Al Ain](proof/ground/vehicle-tracks-al-ain.jpg) | ![Dunes scarred by tyre tracks, with a pile of pale gravel dumped on them, near Al Ain](proof/ground/tracks-and-gravel-al-ain.jpg) |
 
 ## Who it's for
 
@@ -42,16 +52,20 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 | Satellite change detection (Sentinel-2, brightness + Bare Soil Index), towns, farms and buildings left out | `earth-engine/change_detection.js` | ✅ run on real images |
 | AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py`, `data/training.geojson` | ✅ trained on the team's 49 checked alerts, at most 10 pixels from each so big alerts don't outweigh small ones. All 58 alerts on the map have a type: 16 vehicle tracks, 8 digging, 5 dumped waste, 29 natural sand. Its own accuracy is not measured yet |
 | One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Notify is on (first alert sent 10 December). Classify is on: each run gives every alert a type |
+| Weekly automatic check on GitHub, so nobody has to run it | `.github/workflows/weekly-check.yml` | ✅ ready: runs once its key is added (see [Automatic weekly check](#automatic-weekly-check)) |
 | Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` | ✅ run on real images |
-| Home page: turning globe, newest alert, km² watched, last satellite check | `#home` | ✅ |
-| Alert map with filters and watch-zone outlines (skipped areas in grey). Each alert's box shows the satellite images from before and after side by side, with a ring around the change. The map can also compare them with a slider, or flick between them so anything that changed blinks | `#map` | ✅ |
+| Home page: turning globe, newest alert, km² watched, last satellite check, and who it helps (inspectors, landowners, residents) | `#home` | ✅ |
+| Alert map with filters and watch-zone outlines (skipped areas in grey). Each alert's box shows the satellite images from before and after side by side, with a ring around the change. Tapping them opens them large, flicking between before and after, or showing either one. The map can also compare them with a slider, or flick between them so anything that changed blinks | `#map` | ✅ |
+| Alert list: sort by change strength, newest, largest or **nearest to you**, and download it as a spreadsheet (CSV) with map links for inspectors | `#map` | ✅ |
 | Inspector checks (Real / False alarm), with accuracy calculated live. Visitors see the team's checks without the buttons | `#inspector` | ✅ |
-| Share button and a direct link for every alert | `#map/<lat>,<lng>` | ✅ |
-| Resident damage reports pinned on a map | `#report` | ✅ on: reports go to the team's Microsoft Form (tested 10 December) |
-| Ground reports on unchecked alerts: anyone who has been there taps what they saw (dumped waste, digging, vehicle tracks or no damage), and the report goes to the team with a link to the alert. The map only changes after the team checks it | alert box on `#map` → `#report` | ✅ |
+| Share button, Google Maps directions and a direct link for every alert (the address bar shows it while the alert is open) | `#map/<lat>,<lng>` | ✅ |
+| Resident damage reports pinned on a map. The form button also copies the report, so people only paste it | `#report` | ✅ on: reports go to the team's Microsoft Form (tested 10 December) |
+| AI check and ground reports: an alert the team hasn't checked shows the AI's own check (for example *AI check: Digging*), learned from the team's checks. Anyone who has been there taps what they saw (dumped waste, digging, vehicle tracks, no damage, or cleared now), and on confirmed damage they can report that it has been cleared. The report goes to the team with a link to the alert. The map only changes after the team checks it | alert box on `#map` → `#report` | ✅ |
 | Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` | ✅ on: first alert reached a team phone on 10 December |
 | English / Arabic with one button (choice remembered) | all pages | ✅ |
-| Installs on a phone as an app, opens with a weak signal | `manifest.webmanifest`, service worker | ✅ |
+| Plain words for the people it is for: every number has a one-line explanation (areas also in football pitches), a 3-step guide on the first visit to the map, and install steps with the buttons drawn (on an iPhone they show straight away) | all pages | ✅ |
+| Light and dark mode, a skip link for keyboard users, clear messages when there's no signal, and link previews when the site is shared (WhatsApp and others) | all pages | ✅ |
+| Installs on a phone as an app, with shortcuts to the map, reports and alerts. Opens with no signal: the site, its latest alerts, the map library and the fonts are kept on the phone | `manifest.webmanifest`, `OneSignalSDKWorker.js` | ✅ |
 
 ---
 
@@ -64,15 +78,25 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 5. **Notify.** Each new alert is sent as a free web-push notification only to people who chose that area. Tapping it opens the map at that alert.
 6. **Check and improve.** Inspectors mark alerts Real or False alarm. People who have been to an unchecked alert can also report what is there, and the team uses those reports when it checks. The checks give the published accuracy figure and become new training data for the classifier.
 
+### It keeps working after the hackathon
+
+The AI does the first check of every alert, so the map stays useful even when the team has no time to check. People only make it better:
+
+1. **The AI checks every alert, every week.** GitHub runs the satellite check by itself every Wednesday (see [Automatic weekly check](#automatic-weekly-check)), and anyone can also run it by hand. Each run trains the classifier again on all of the team's checks so far, then gives every alert a type. On the map, an alert the team hasn't checked shows that type as the AI's check, for example *AI check: Digging*.
+2. **People correct it when they can.** When the team has time, inspectors mark alerts Real or False alarm and fix the type where the AI was wrong. Anyone who has been there can report what they saw, including that damage has been cleared.
+3. **The AI learns from the corrections.** The team downloads its checks as the training file (see [Train the classifier](#4-train-the-classifier)). The next run learns from them and checks every alert again.
+
+The loop needs no paid service (see [Testable claims](#testable-claims)) and nobody has to remember to run it.
+
 ---
 
 ## Demo flow for judges
 
 1. **Home** (`#home`): see the newest alert on the globe, the km² being watched and the date of the last satellite check.
-2. **Alert map** (`#map`): open any alert. Its box shows the **before and after** satellite images side by side, with a ring around what changed. Tap them to compare on the map: the images **flick** back and forth so the change blinks, or switch to the slider. Use the Google Earth link to see sharper older imagery of the same spot.
+2. **Alert map** (`#map`): open any alert. Its box shows the **before and after** satellite images side by side, with a ring around what changed. Tap them to see them large, **flicking** back and forth so the change blinks; *Compare here* compares them on the map with a slider or flicker. *Directions* opens the route in Google Maps, and the Google Earth link shows sharper older imagery of the same spot. Sort the list by **Nearest to me** to see what is close to you.
 3. **Past years**: switch the map to *Past years* to see new change sites every year since 2019.
 4. **Checks** (inspectors and the team): open https://robinheera.github.io/desert-sentinel/#inspector once on a device to show the Real / False alarm buttons and the team's tools there. Mark an alert and the accuracy updates at once. Everyone else sees the team's published checks (`data/checks.json`) in each alert's box, without the buttons. `#inspector-off` hides them again.
-5. **Report** (`#report`): pin a piece of damage on the map and send it. Or open an alert that says *Not checked yet* and tap what is there (for example **No damage**): the report opens with the alert already filled in.
+5. **Report** (`#report`): pin a piece of damage on the map and send it. Or open an alert that shows an *AI check* and tap what is there (for example **No damage**): the report opens with the alert already filled in.
 6. **Get alerts** (`#alerts`): choose an area and turn on notifications.
 7. Press the language button to switch the whole site to **Arabic**.
 
@@ -99,7 +123,7 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 | Before and after images of 3 clear sites | Done | `proof/sites/` |
 | Alerts checked against Google Earth historical imagery | **49 of 50** alerts chosen in advance by a fixed rule were checked: **23 were real damage (47%)** (11 vehicle tracks, 7 dumped waste, 5 digging) and 26 were false alarms. A second team member re-checked 10 of them and agreed on all 9 that could be compared | `proof/alert-check-plan.md`, `proof/desert_sentinel_accuracy.csv` |
 | New change sites found since 2019 | **217** change sites (2020: 38, 2021: 38, 2022: 34, 2023: 16, 2024: 25, 2025: 26, 2026: 40), down from 1,263 with the towns and farm belt left out. Not yet checked | `data/history_summary.csv` |
-| Real Al Dhafra testers (with consent, no names) | Planned | `proof/` |
+| Real Al Dhafra testers (with consent, no names) | Done: someone who grew up in Al Dhafra, whose father owns a garage in Madinat Zayed, and a civil engineer working on a project in Al Dhafra. Both sent a test report and turned on alerts. The video shows the site before the changes we made from their feedback | `proof/testers/`, [test video](https://www.youtube.com/watch?v=85sOlbf6y2E) |
 | Live alert from a fresh satellite image, received as a notification | Done: an alert from the 10 December run reached a team phone and opened the map | `proof/alerts/` |
 | Partner letters or emails | To be added | `partnership/` |
 
@@ -138,7 +162,6 @@ Today, damage is found through campaigns, inspection teams and chance sightings.
 ## Scalability and next steps
 
 - **More areas:** add zones in `pipeline/config.json` for other parts of Al Dhafra or other emirates. No code changes needed.
-- **Automatic schedule:** run the pipeline on a timer (e.g. GitHub Actions) so new alerts appear without anyone running a command.
 - **Radar images:** add Sentinel-1 radar, which sees through cloud and dust and helps tell moving sand apart from real damage.
 - **Partner hand-off:** send confirmed alerts directly into municipality or Tadweer inspection workflows.
 - **Protected sites first:** set tighter thresholds around sensitive landmarks such as Al Barqa.
@@ -177,6 +200,19 @@ git add data/alerts.geojson && git commit -m "New alerts" && git push
 ```
 
 Zones, skip areas, time windows and thresholds are in `pipeline/config.json`. The website reads the same file to draw the watch zones and skip areas and to add up the km² watched.
+
+### Automatic weekly check
+
+GitHub runs the pipeline every Wednesday (`.github/workflows/weekly-check.yml`), so new alerts, the AI's types and notifications keep coming without anyone running a command. It then saves the new alerts in this repository, which updates the website. One-time setup, about 30 minutes:
+
+1. **A Google Cloud key for Earth Engine.** In the [Google Cloud console](https://console.cloud.google.com/), open the project named in `pipeline/config.json`. Go to *IAM & Admin → Service Accounts → Create service account*, name it `desert-sentinel-weekly`, and give it two roles: **Earth Engine Resource Viewer** and **Service Usage Consumer**. Open the new account, then *Keys → Add key → Create new key → JSON*. A key file downloads.
+2. **Two GitHub secrets.** In this repository: *Settings → Secrets and variables → Actions → New repository secret*:
+   - `EE_SERVICE_ACCOUNT_KEY`: the whole content of the key file. Then delete the file from your computer.
+   - `ONESIGNAL_API_KEY`: the OneSignal App API key, for notifications. Without it the check still runs, just without notifications.
+3. **Optional, under the Variables tab:** `COMMIT_NAME` and `COMMIT_EMAIL`, a team member's name and GitHub email, so the weekly saves are listed under that team member instead of "github-actions[bot]".
+4. **Test it:** *Actions → Weekly satellite check → Run workflow*. Switch notifications off for a test. When the run shows a green tick, the website's "Last check" date shows today within a few minutes.
+
+If a run fails, GitHub emails the person who set it up. Keys never go in the repository: they live only in GitHub's encrypted secrets.
 
 ### 3. Earth Engine script (manual alternative)
 
@@ -230,8 +266,8 @@ On iPhone, notifications only work after the app is added to the home screen (iO
 
 ```
 index.html                         website: home, alert map, report, get alerts, how it works, about
-manifest.webmanifest, icons/       lets phones install the website as an app
-OneSignalSDKWorker.js              notifications + offline copy of the app
+manifest.webmanifest, icons/       lets phones install the website as an app; icons/share.png is the link preview
+OneSignalSDKWorker.js              notifications + offline copy of the app, its alerts and the map library
 
 assets/
   app.js                           page switching, language, map, report form (settings at the top)
@@ -241,6 +277,9 @@ assets/
 
 earth-engine/
   change_detection.js              satellite change detection, labelling and export
+
+.github/workflows/
+  weekly-check.yml                 runs the pipeline every week on GitHub and saves the new alerts
 
 pipeline/
   run_detection.py                 one-command detection, classification and alerts
@@ -258,7 +297,7 @@ data/
   history.geojson                  past change sites from the look-back
   history_summary.csv              sites and area per year and zone
 
-proof/                             detection runs, run log, check plan, screenshot, site images, first alert video, accuracy table (tester videos next)
+proof/                             detection runs, run log, check plan, screenshot, site images, first alert video, accuracy table, testers' feedback (`proof/testers/`), ground photos near Al Ain (`proof/ground/`)
 partnership/                       letters or emails from Al Dhafra partners
 ```
 

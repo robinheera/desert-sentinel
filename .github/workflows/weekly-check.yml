@@ -1,0 +1,91 @@
+# Desert Sentinel: the weekly satellite check, run by GitHub so the map keeps updating on its own,
+# also after the hackathon. It runs the same command as on a laptop (python pipeline/run_detection.py):
+# the AI learns again from the team's checks, new alerts go on the map and notifications go out.
+# Then it saves the new alerts here, which updates the website.
+# One-time setup (a Google Cloud key and two GitHub secrets): README, "Automatic weekly check".
+
+name: Weekly satellite check
+
+on:
+  schedule:
+    - cron: '23 2 * * 3'      # every Wednesday at 02:23 UTC (06:23 in the UAE)
+  workflow_dispatch:           # "Run workflow" button on the Actions tab
+    inputs:
+      notify:
+        description: 'Send app notifications for new alerts'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write              # save the new alerts in the repository
+  pages: write                 # ask GitHub Pages to publish them
+
+concurrency:
+  group: weekly-check          # never two checks at once
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install the Earth Engine library
+        run: pip install -r requirements.txt
+
+      - name: Check the Earth Engine key is there
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+        run: |
+          if [ -z "$EE_SERVICE_ACCOUNT_KEY" ]; then
+            echo "::error::Add the secret EE_SERVICE_ACCOUNT_KEY first (README, Automatic weekly check)."
+            exit 1
+          fi
+
+      - name: Run the satellite check
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+          ONESIGNAL_API_KEY: ${{ secrets.ONESIGNAL_API_KEY }}
+          NOTIFY: ${{ github.event_name == 'schedule' || inputs.notify }}
+        run: |
+          # the OneSignal App ID is public: it is the one already in assets/app.js
+          export ONESIGNAL_APP_ID="$(python -c "import re; print(re.search(r\"ONESIGNAL_APP_ID: '([^']*)'\", open('assets/app.js', encoding='utf-8').read()).group(1))")"
+          if [ "$NOTIFY" = "true" ]; then
+            python pipeline/run_detection.py
+          else
+            python pipeline/run_detection.py --no-alerts
+          fi
+
+      - name: Save the new alerts
+        env:
+          COMMIT_NAME: ${{ vars.COMMIT_NAME }}
+          COMMIT_EMAIL: ${{ vars.COMMIT_EMAIL }}
+        run: |
+          # saved under a team member's name when COMMIT_NAME and COMMIT_EMAIL are set (Settings > Secrets and variables > Actions > Variables)
+          git config user.name "${COMMIT_NAME:-github-actions[bot]}"
+          git config user.email "${COMMIT_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
+          git add data/alerts.geojson notify/sent_alerts.json
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git commit -m "Weekly satellite check (automatic) $(date -u +%Y-%m-%d)"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Publish the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # changes saved by this workflow don't always start a GitHub Pages build by themselves, so ask for one
+          if gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" > /dev/null; then
+            echo "Website update requested: live in a few minutes."
+          else
+            echo "::warning::Could not ask GitHub Pages to publish. Open Settings > Pages to check the site."
+          fi

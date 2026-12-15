@@ -16,6 +16,9 @@ Setup (one time, on a team member's laptop):
   Put your Google Cloud project ID in pipeline/config.json
   (the project must be registered for Earth Engine, non-commercial use is free)
 
+Or let GitHub run it every week (.github/workflows/weekly-check.yml): it signs in with a
+service account key kept as the secret EE_SERVICE_ACCOUNT_KEY (see the README).
+
 Optional, for the AI classifier:
   Save labelled examples as data/training.geojson. Two ways to make it:
   - the website's alert map: mark alerts Real (and their type) or False alarm,
@@ -35,6 +38,7 @@ import datetime as dt
 import importlib.util
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -331,7 +335,18 @@ def init_earth_engine():
     project = CONFIG.get("earth_engine_project", "")
     if not project or project.startswith("PUT-"):
         sys.exit("Put your Google Cloud project ID in pipeline/config.json first.")
-    ee.Initialize(project=project)
+    key = os.environ.get("EE_SERVICE_ACCOUNT_KEY", "").strip()
+    if key:
+        # the weekly run on GitHub: a service account's JSON key, kept as a secret (never in the repository)
+        try:
+            email = json.loads(key)["client_email"]
+        except (ValueError, KeyError, TypeError):
+            sys.exit("EE_SERVICE_ACCOUNT_KEY must be the whole JSON key file of a service account.")
+        ee.Initialize(ee.ServiceAccountCredentials(email, key_data=key), project=project)
+        print(f"Signed in to Earth Engine as {email}.")
+    else:
+        # on a laptop: the account signed in with "earthengine authenticate"
+        ee.Initialize(project=project)
 
 
 def alert_key(props):

@@ -5,7 +5,7 @@
   // ---------------- settings: fill these in ----------------
   var CONFIG = {
     WHATSAPP_NUMBER: '',       // team WhatsApp in international format, digits only, e.g. 9715XXXXXXXX
-    REPORT_FORM_URL: 'https://forms.cloud.microsoft/r/GMkRuJnsJk',       // optional Google Form link for reports
+    REPORT_FORM_URL: 'https://forms.cloud.microsoft/r/GMkRuJnsJk',       // the team's report form (any form link works)
     ONESIGNAL_APP_ID: '81b433cb-94d4-4728-a0cc-7136024d6bb4',      // free app notifications: App ID from onesignal.com (see README)
     ZONES: ['Madinat Zayed outskirts', 'Liwa edge']
   };
@@ -38,6 +38,7 @@
   // ---------------- data ----------------
   var features = [];
   var dataLoaded = false;
+  var loadFailed = false;       // the alerts file could not be fetched (no signal): say so instead of "no alerts"
   var lastCheck = '';           // date of the last automatic satellite check (written by pipeline/run_detection.py)
   // Inspector mode: the Real / False alarm buttons and the team's tools show only on devices that
   // opened the site once with #inspector (#inspector-off hides them again). Everyone else sees the
@@ -102,6 +103,21 @@
     if (map) renderAlerts(false);
   }
   function labelName(k) { return k === 3 ? t('type.notdamage') : typeName(CLASS_KEYS[k]); }
+  // The type an alert shows: the team's own once it has checked it, otherwise the AI's
+  function shownType(p) {
+    var id = idOf(p), v = verdictOf(id), lab = labelOf(id), k = typeKey(p);
+    if (v === 'false') return k === 'natural sand' ? k : 'notdamage';
+    if (v === 'real' && (lab === 0 || lab === 1 || lab === 2)) return CLASS_KEYS[lab];
+    return k;
+  }
+  // An alert the team hasn't checked that the AI thinks is only moving sand: drawn faint
+  function aiSand(p) { return !verdictOf(idOf(p)) && typeKey(p) === 'natural sand'; }
+  // "Confirmed", "False alarm", or for an alert the team hasn't checked: "AI check" (or "Not checked yet" without an AI type)
+  function statusText(p) {
+    var v = verdictOf(idOf(p));
+    if (v) return t(v === 'real' ? 'f.real' : 'f.false');
+    return t(typeKey(p) === 'unclassified' ? 'pop.notChecked' : 'list.ai');
+  }
   function cleanFeatures(data) {
     return (data && Array.isArray(data.features))
       ? data.features.filter(function (f) { return f && f.geometry && f.properties && f.properties.lat !== undefined; })
@@ -122,6 +138,16 @@
     renderAreas();
     if (map) { fillFilters(); renderAlerts(true); }
     tryFocus();
+  }
+  function loadAlerts() {
+    loadFailed = false;
+    dataLoaded = false;
+    renderStats();
+    if (map) renderAlerts(false);
+    fetch('data/alerts.geojson')
+      .then(function (r) { return r.ok ? r.json() : null; })     // no file yet (before the first check): nothing to show
+      .catch(function () { loadFailed = true; return null; })   // no signal or a broken file
+      .then(setData);
   }
   var yearsCompared = [], histLoaded = false;
   function setHistory(data) {
@@ -178,6 +204,7 @@
     var html = document.documentElement;
     html.lang = lang;
     html.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    $('mapGuide').dir = html.dir;   // the map area itself stays left-to-right
     document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     document.querySelectorAll('[data-i18n-ph]').forEach(function (el) { el.placeholder = t(el.getAttribute('data-i18n-ph')); });
     langBtn.textContent = t('lang.switch');
@@ -190,6 +217,7 @@
     renderAreas();
     renderInstall();
     renderPush();
+    if (!window.L) ['map', 'repMap'].forEach(function (id) { if ($(id).querySelector('.map-fail')) noMapLib(id); });
     if (map) {
       var keepL = leftSel.value, keepR = rightSel.value;
       fillFilters();
@@ -200,6 +228,7 @@
     }
   }
   langBtn.addEventListener('click', function () {
+    if (typeof closeSnapView === 'function') closeSnapView(true);
     lang = lang === 'ar' ? 'en' : 'ar';
     try { localStorage.setItem('ds-lang', lang); } catch (e) {}
     if (pushOn()) OS.User.addTag('lang', lang);
@@ -242,8 +271,12 @@
     menuBtn.setAttribute('aria-expanded', 'false');
     window.scrollTo(0, 0);
     setTitle();
-    if (r === 'map') { initMap(); setTimeout(function () { map.invalidateSize(); updateClip(); tryFocus(); }, 60); }
-    if (r === 'report') { initRepMap(); setTimeout(function () { repMap.invalidateSize(); }, 60); }
+    if (r === 'map') {
+      if (!guideSeen() && window.L) $('mapGuide').hidden = false;
+      initMap();
+      setTimeout(function () { if (map) { map.invalidateSize(); updateClip(); tryFocus(); } }, 60);
+    }
+    if (r === 'report') { initRepMap(); setTimeout(function () { if (repMap) repMap.invalidateSize(); }, 60); }
   }
   window.addEventListener('hashchange', route);
   function showInspector() {
@@ -256,6 +289,8 @@
     showInspector();
   }
   $('teamTools').hidden = !inspector;
+  // keyboard users can jump past the menu
+  $('skipBtn').addEventListener('click', function () { $('main').focus(); });
   window.addEventListener('storage', function (e) {
     if (e.key === INSPECTOR_KEY || e.key === null) {
       // inspector mode turned on or off in another tab
@@ -301,6 +336,13 @@
     features.forEach(function (f) { var d = alertDate(f.properties); if (d > last) last = d; });
     return last;
   }
+  // An area people can picture: a football pitch is 105 m x 68 m = 7,140 m²
+  function pitchText(m2) {
+    var n = (Number(m2) || 0) / 7140;
+    if (n < 0.75) return t('pitch.less');
+    if (n < 1.5) return t('pitch.one');
+    return t('pitch.many', { n: num(n) });
+  }
   function renderStats() {
     renderHistoryNote();
     renderChecksNote();
@@ -308,16 +350,19 @@
     var last = lastSeen();
     $('hWatched').textContent = km2 ? num(km2) : '–';
     $('hUpdated').textContent = last || '–';
+    $('mapUpdated').textContent = last ? t('globe.last', { d: '\u200E' + last }) : '';
     if (!features.length) {
       // a check that found nothing shows 0; before the first check there is nothing to show yet
       ['hAlerts', 'hArea'].forEach(function (id) { $(id).textContent = lastCheck ? '0' : '–'; });
-      $('hNote').textContent = t(lastCheck ? 'stats.noneFound' : 'stats.empty');
+      $('hAreaHint').textContent = '';
+      $('hNote').textContent = t(!dataLoaded ? 'stats.loading' : loadFailed ? 'stats.loadFail' : lastCheck ? 'stats.noneFound' : 'stats.empty');
       $('hNote').hidden = false;
     } else {
       var area = 0;
       features.forEach(function (f) { area += Number(f.properties.area_m2) || 0; });
       $('hAlerts').textContent = num(features.length);
       $('hArea').textContent = num(area);
+      $('hAreaHint').textContent = pitchText(area);
       $('hNote').hidden = true;
     }
     renderGlobe(km2, last);
@@ -383,8 +428,8 @@
         '<span class="g-thumb" aria-hidden="true">' + SAT_ICON + '</span>' +
         '<span class="g-txt">' +
         '<small class="g-kicker">' + esc(t('globe.newest')) + '</small>' +
-        '<b>' + esc(t('globe.none')) + '</b>' +
-        '<span>' + esc(lastCheck ? t('globe.noneChecked', { d: '\u200E' + lastCheck }) : t('globe.noneSub')) + '</span>' +
+        '<b>' + esc(t(!dataLoaded ? 'globe.loading' : loadFailed ? 'globe.loadFail' : 'globe.none')) + '</b>' +
+        (!dataLoaded ? '' : '<span>' + esc(loadFailed ? t('globe.loadFailSub') : lastCheck ? t('globe.noneChecked', { d: '\u200E' + lastCheck }) : t('globe.noneSub')) + '</span>') +
         '</span></div>';
     }
     if (html !== globeHtml) { $('gAlertBox').innerHTML = html; globeHtml = html; }
@@ -509,7 +554,10 @@
     // while comparing, alert shapes show only their outline, so the ground under them stays visible
     Object.keys(layerById).forEach(function (id) {
       var g = layerById[id];
-      if (g && g.eachLayer) g.eachLayer(function (l) { if (l.setStyle) l.setStyle({ fillOpacity: on ? 0 : (l.getRadius ? 0.45 : 0.3) }); });
+      if (g && g.eachLayer) g.eachLayer(function (l) {
+        var base = l.options && typeof l.options.baseFill === 'number' ? l.options.baseFill : (l.getRadius ? 0.45 : 0.3);
+        if (l.setStyle) l.setStyle({ fillOpacity: on ? 0 : base });
+      });
     });
     if (on) {
       var lo = optionByKey(leftSel.value), ro = optionByKey(rightSel.value);
@@ -527,6 +575,7 @@
     ['sliderWrap', 'divider', 'labelLeft', 'labelRight'].forEach(function (id) { $(id).style.display = on ? 'block' : 'none'; });
     updateClip();
     runFlicker();
+    syncPopupOpts();
   }
   // Two ways to compare: drag a slider, or flick between the two images so anything that changed blinks.
   var cmpMode = 'slide', flickTimer = null, flickAfter = true;
@@ -589,8 +638,13 @@
     $('labelRight').style.visibility = rw < 48 ? 'hidden' : '';
   }
 
+  function noMapLib(id) {
+    var el = $(id);
+    if (el) el.innerHTML = '<div class="map-fail"><p>' + esc(t('map.noLib')) + '</p><button class="btn sm" type="button" data-reload>' + esc(t('map.reload')) + '</button></div>';
+  }
   function initMap() {
     if (map) return;
+    if (!window.L) { noMapLib('map'); return; }
     map = L.map('map', { maxZoom: MAX_ZOOM }).setView([23.4, 53.75], 9);
     map.createPane('leftPane').style.zIndex = 230;
     map.createPane('rightPane').style.zIndex = 240;
@@ -618,6 +672,9 @@
     renderZones();
     alertLayer = L.featureGroup().addTo(map);
     map.on('move zoom resize viewreset', updateClip);
+    map.on('resize', syncPopupOpts);
+    if (narrowMq && narrowMq.addEventListener) narrowMq.addEventListener('change', syncPopupOpts);
+    if (myPos) showMe();
     slider.addEventListener('input', updateClip);
     toggle.addEventListener('change', setCompareLayers);
     leftSel.addEventListener('change', setCompareLayers);
@@ -646,7 +703,7 @@
     var zones = {}, types = {}, years = {};
     currentSet().forEach(function (f) {
       if (f.properties.zone) zones[f.properties.zone] = true;
-      types[typeKey(f.properties)] = true;
+      types[shownType(f.properties)] = true;
       if (f.properties.year) years[f.properties.year] = true;
     });
     var ySel = $('fYear'), yv = ySel.value;
@@ -655,6 +712,8 @@
     }).join('');
     ySel.value = years[yv] ? yv : '';
     $('yearWrap').hidden = view !== 'history';
+    // past-year alerts have no AI type, so there the filter says "Not checked yet"
+    $('fStatus').querySelector('option[value=unchecked]').textContent = t(view === 'history' ? 'pop.notChecked' : 'f.unchecked');
     var zSel = $('fZone'), tSel = $('fType'), z = zSel.value, ty = tSel.value;
     zSel.innerHTML = '<option value="">' + esc(t('f.allZones')) + '</option>' + Object.keys(zones).sort().map(function (v) {
       return '<option value="' + esc(v) + '">' + esc(zoneName(v)) + '</option>';
@@ -673,17 +732,57 @@
       var p = f.properties, v = verdictOf(idOf(p));
       if (year && String(p.year) !== year) return false;
       if (zone && p.zone !== zone) return false;
-      if (type && typeKey(p) !== type) return false;
+      if (type && shownType(p) !== type) return false;
       if (conf(p) < minC) return false;
       if (status === 'unchecked' && v) return false;
       if ((status === 'real' || status === 'false') && v !== status) return false;
       return true;
-    }).sort(function (a, b) { return (b.properties.confidence || 0) - (a.properties.confidence || 0); });
+    }).sort(function (a, b) {
+      var pa = a.properties, pb = b.properties, by = sortBy(), d = 0;
+      if (by === 'near' && myPos) d = distKm(pa) - distKm(pb);
+      else if (by === 'new') { var da = alertDate(pa), db = alertDate(pb); d = da < db ? 1 : da > db ? -1 : 0; }
+      else if (by === 'big') d = (Number(pb.area_m2) || 0) - (Number(pa.area_m2) || 0);
+      return d || ((pb.confidence || 0) - (pa.confidence || 0));
+    });
   }
+  // ---- sorting the list, and "Nearest to me" ----
+  var myPos = null, meLayer = null;   // [lat, lon] once the visitor shares their location
+  function sortBy() { var el = $('fSort'); return el ? el.value : 'conf'; }
+  function distKm(p) {
+    if (!myPos) return 0;
+    var rad = Math.PI / 180, la = Number(p.lat) * rad, lb = myPos[0] * rad;
+    var dLat = la - lb, dLon = (Number(p.lon) - myPos[1]) * rad;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(la) * Math.cos(lb) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 6371.0088 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  }
+  function distText(km) {
+    if (km < 1) return num(Math.max(10, Math.round(km * 100) * 10)) + ' ' + t('unit.m');
+    return (km < 10 ? (Math.round(km * 10) / 10).toFixed(1) : num(km)) + ' ' + t('unit.km');
+  }
+  function showMe() {
+    if (!map || !myPos) return;
+    if (meLayer) meLayer.setLatLng(myPos);
+    else meLayer = L.circleMarker(myPos, { radius: 7, color: '#fff', weight: 2, fillColor: '#1a73e8', fillOpacity: 1, interactive: false }).addTo(map);
+  }
+  $('fSort').addEventListener('change', function () {
+    var sel = this, note = $('sortNote');
+    note.textContent = '';
+    if (sel.value !== 'near' || myPos) { renderAlerts(false); return; }
+    function fail() { note.textContent = t('sort.locFail'); if (sel.value === 'near') { sel.value = 'conf'; renderAlerts(false); } }
+    if (!navigator.geolocation) { fail(); return; }
+    note.textContent = t('sort.locating');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      myPos = [pos.coords.latitude, pos.coords.longitude];
+      note.textContent = '';
+      showMe();
+      if (sel.value === 'near') renderAlerts(false);
+    }, fail, { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+  });
   function colorFor(p) {
     var v = verdictOf(idOf(p));
     if (v === 'real') return '#2e7d32';
     if (v === 'false') return '#9e9e9e';
+    if (typeKey(p) === 'natural sand') return '#b08a55';   // the AI thinks it is only moving sand
     return { high: '#c62828', mid: '#e67e22', low: '#c9a00a' }[level(p)];
   }
 
@@ -703,9 +802,10 @@
     });
     return pick.Before && pick.After ? pick : null;
   }
-  function snapsHtml(p, f) {
+  // The cropped before and after pictures of an alert and the ring around it, or null without zone images
+  function snapParts(p, f) {
     var pair = zonePair(p);
-    if (!pair) return '';
+    if (!pair) return null;
     var B = pair.Before, A = pair.After;
     var s = Math.max(B.s, A.s), n = Math.min(B.nn, A.nn), w = Math.max(B.w, A.w), e = Math.min(B.e, A.e);
     var rings = [], g = f && f.geometry;
@@ -738,30 +838,51 @@
     var ry = Math.max(13, (maxY - minY) / dLat * 37.5 + 5) / 0.75;
     var shapes = '<ellipse cx="' + sx(cx) + '" cy="' + sy(cy) + '" rx="' + rx.toFixed(2) + '" ry="' + ry.toFixed(2) + '"/>';
     var svg = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + shapes + '</svg>';
-    function one(side) {
-      var o = pair[side];
-      return '<span class="snap" style="' + esc(crop(o)) + '">' + svg +
-        '<span class="snap-label">' + esc(t('cmp.short' + side, { y: o.n.y })) + '</span></span>';
-    }
-    return '<button class="snaps" type="button" data-act="compare" data-id="' + idOf(p) + '" aria-label="' + esc(t('pop.snapsAria')) + '">' +
-      one('Before') + one('After') + '</button>' +
+    return {
+      svg: svg,
+      Before: { style: crop(pair.Before), label: t('cmp.shortBefore', { y: pair.Before.n.y }) },
+      After: { style: crop(pair.After), label: t('cmp.shortAfter', { y: pair.After.n.y }) }
+    };
+  }
+  function snapPic(sp, side, cls) {
+    return '<span class="snap' + (cls || '') + '" data-side="' + side + '" style="' + esc(sp[side].style) + '">' + sp.svg +
+      '<span class="snap-label">' + esc(sp[side].label) + '</span></span>';
+  }
+  function snapsHtml(p, f) {
+    var sp = snapParts(p, f);
+    if (!sp) return '';
+    // tapping the pictures opens them larger; "Compare here" compares on the map
+    return '<button class="snaps" type="button" data-act="snapview" data-id="' + idOf(p) + '" aria-label="' + esc(t('pop.snapsAria')) + '">' +
+      snapPic(sp, 'Before') + snapPic(sp, 'After') + '</button>' +
       '<div class="snap-note"><span>' + esc(t('pop.snapNote')) + '</span>' +
       '<button class="snap-cmp" type="button" data-act="compare" data-id="' + idOf(p) + '">' + esc(t('pop.compare')) + '</button></div>';
+  }
+  // An unchecked alert: what the AI, trained on the team's checks, decided it is. The team or visitors can correct it.
+  function aiCheckHtml(p) {
+    var k = typeKey(p);
+    var what = k === 'natural sand' ? t('pop.aiSand') : k === 'unclassified' ? t('pop.aiNone') : typeName(k);
+    return '<div class="pop-ai"><b>' + esc(t('pop.aiCheck', { t: what })) + '.</b>' +
+      (k === 'unclassified' ? '' : ' <span>' + esc(t('pop.aiHow')) + '</span>') + '</div>';
+  }
+  function sawBtn(k, id) {
+    return '<button class="btn quiet sm" type="button" data-act="saw" data-v="' + k + '" data-id="' + id + '">' +
+      esc(k === 'none' ? t('pop.seenNone') : k === 'cleared' ? t('pop.seenCleared') : typeName(k)) + '</button>';
   }
   function popupHtml(p, f) {
     var id = idOf(p), v = verdictOf(id), lab = labelOf(id);
     var earth = 'https://earth.google.com/web/@' + p.lat + ',' + p.lon + ',300a,1500d,35y,0h,0t,0r';
     var gmaps = 'https://www.google.com/maps/@' + p.lat + ',' + p.lon + ',500m/data=!3m1!1e3';
+    var drive = 'https://www.google.com/maps/dir/?api=1&destination=' + Number(p.lat).toFixed(5) + ',' + Number(p.lon).toFixed(5);
     var dir = lang === 'ar' ? 'rtl' : 'ltr', snaps = snapsHtml(p, f);
     return '<div dir="' + dir + '" style="text-align:start">' +
-      '<b>' + esc(zoneName(p.zone) || 'Al Dhafra') + '</b> <span class="tag">' + esc(typeName(typeKey(p))) + '</span><br>' +
+      '<b>' + esc(zoneName(p.zone) || 'Al Dhafra') + '</b> <span class="tag">' + esc(typeName(shownType(p))) + '</span><br>' +
       snaps +
-      esc(t('pop.area')) + ': ' + esc(t('pop.about')) + ' ' + num(p.area_m2) + ' m²<br>' +
-      esc(t('pop.conf')) + ': ' + conf(p) + '%<br>' +
+      esc(t('pop.area')) + ': ' + esc(t('pop.about')) + ' ' + num(p.area_m2) + ' m² · ' + esc(t('pop.conf')) + ': ' + conf(p) + '%<br>' +
       esc(t('pop.before')) + ': <span dir="ltr">' + esc(p.before_period || '-') + '</span><br>' +
       esc(t('pop.after')) + ': <span dir="ltr">' + esc(p.after_period || '-') + '</span><br>' +
       '<a href="' + earth + '" target="_blank" rel="noopener">' + esc(t('pop.earth')) + '</a> · ' +
-      '<a href="' + gmaps + '" target="_blank" rel="noopener">' + esc(t('pop.gmaps')) + '</a>' +
+      '<a href="' + gmaps + '" target="_blank" rel="noopener">' + esc(t('pop.gmaps')) + '</a> · ' +
+      '<a href="' + drive + '" target="_blank" rel="noopener">' + esc(t('pop.dir')) + '</a>' +
       '<div class="pop-actions">' +
       // with the pictures, "Compare here" sits under them
       (snaps ? '' : '<button class="btn sm" type="button" data-act="compare" data-id="' + id + '">' + esc(t('pop.compare')) + '</button>') +
@@ -784,14 +905,13 @@
       '</div>'
       : '<div class="pop-team">' + (v
         ? esc(t('pop.checkedBy')) + ': ' + esc(v === 'real' ? t('pop.real') : t('pop.false')) +
-          (v === 'real' && lab !== undefined && lab !== 3 ? ' · ' + esc(labelName(lab)) : '')
-        : esc(t('pop.notChecked')) +
+          (v === 'real' && lab !== undefined && lab !== 3 ? ' · ' + esc(labelName(lab)) : '') +
+          // real damage can be cleared up later: anyone who has been there since can tell the team
+          (v === 'real' ? '<div class="pop-what">' + esc(t('pop.gone')) + '</div><div class="pop-actions">' + sawBtn('cleared', id) + '</div>' : '')
+        : aiCheckHtml(p) +
           // not checked yet: anyone who has been there can tell the team what is there
           '<div class="pop-what">' + esc(t('pop.seen')) + '</div><div class="pop-actions">' +
-          ['dump', 'digging', 'tracks', 'none'].map(function (k) {
-            return '<button class="btn quiet sm" type="button" data-act="saw" data-v="' + k + '" data-id="' + id + '">' +
-              esc(k === 'none' ? t('pop.seenNone') : typeName(k)) + '</button>';
-          }).join('') + '</div>') + '</div>') +
+          ['dump', 'digging', 'tracks', 'none', 'cleared'].map(function (k) { return sawBtn(k, id); }).join('') + '</div>') + '</div>') +
       '</div>';
   }
 
@@ -801,32 +921,41 @@
     alertLayer.clearLayers();
     layerById = {};
     var list = $('list'), shown = filtered(), set = currentSet();
+    var ready = view === 'history' ? histLoaded : dataLoaded;
     renderHistBars();
-    if (!set.length) list.innerHTML = '<div class="empty">' + esc(t(view === 'history' ? 'list.histEmpty' : 'list.empty')) + '</div>';
+    if (!ready) list.innerHTML = '<div class="empty">' + esc(t('list.loading')) + '</div>';
+    else if (view === 'latest' && loadFailed && !set.length) list.innerHTML = '<div class="empty">' + esc(t('list.loadFail')) +
+      ' <button class="btn quiet sm" type="button" data-retry>' + esc(t('list.retry')) + '</button></div>';
+    else if (!set.length) list.innerHTML = '<div class="empty">' + esc(t(view === 'history' ? 'list.histEmpty' : 'list.empty')) + '</div>';
     else if (!shown.length) list.innerHTML = '<div class="empty">' + esc(t('list.noMatch')) + '</div>';
     else list.innerHTML = '';
+    var opts = popupOpts(), near = sortBy() === 'near' && myPos;
 
     shown.forEach(function (f) {
-      var p = f.properties, id = idOf(p), v = verdictOf(id), c = colorFor(p);
+      var p = f.properties, id = idOf(p), v = verdictOf(id), c = colorFor(p), sand = aiSand(p);
+      var fill = sand ? 0.12 : 0.3, dotFill = sand ? 0.15 : 0.45;
       var layer = L.geoJSON(f, {
-        style: { color: c, weight: 3, fillOpacity: toggle.checked ? 0 : 0.3 },
-        pointToLayer: function (feat, ll) { return L.circleMarker(ll, { radius: 9, color: c, weight: 3, fillOpacity: toggle.checked ? 0 : 0.45 }); }
+        style: { color: c, weight: sand ? 2 : 3, dashArray: sand ? '5 5' : null, fillOpacity: toggle.checked ? 0 : fill, baseFill: fill },
+        pointToLayer: function (feat, ll) {
+          return L.circleMarker(ll, { radius: 9, color: c, weight: sand ? 2 : 3, dashArray: sand ? '4 4' : null, fillOpacity: toggle.checked ? 0 : dotFill, baseFill: dotFill });
+        }
       });
-      layer.bindPopup(function () { return popupHtml(p, f); }, { maxWidth: 300, maxHeight: Math.max(260, map.getSize().y - 60) });
-      layer.on('popupopen', function () { openAlertId = id; });
-      layer.on('popupclose', function () { if (openAlertId === id) openAlertId = null; });
+      layer.bindPopup(function () { return popupHtml(p, f); }, opts);
+      layer.on('popupopen', function () { openAlertId = id; popState(id); });
+      layer.on('popupclose', function () { if (openAlertId === id) { openAlertId = null; popState(null); } });
       layer.addTo(alertLayer);
       layerById[id] = layer;
 
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'alert-item ' + (v || level(p));
-      btn.innerHTML = '<b>' + esc(zoneName(p.zone) || 'Al Dhafra') + '</b><span class="tag">' + esc(typeName(typeKey(p))) + '</span>' +
+      btn.className = 'alert-item ' + (v || (sand ? 'sand' : level(p)));
+      btn.innerHTML = '<b>' + esc(zoneName(p.zone) || 'Al Dhafra') + '</b><span class="tag">' + esc(typeName(shownType(p))) + '</span>' +
         '<div class="meta">' + (p.year ? esc(p.year) + ' · ' : '') + num(p.area_m2) + ' m² · ' + esc(t('pop.conf')) + ' ' + conf(p) + '%' +
-        (v ? ' · ' + esc(v === 'real' ? t('f.real') : t('f.false')) : '') + '</div>';
+        ' · ' + esc(statusText(p)) + (near ? ' · <span class="away">' + esc(t('list.away', { d: distText(distKm(p)) })) + '</span>' : '') + '</div>';
       btn.addEventListener('click', function () { focusAlert(id); });
       list.appendChild(btn);
     });
+    $('dlList').hidden = !shown.length;
 
     if (fit && shown.length) map.fitBounds(alertLayer.getBounds(), { maxZoom: 14, padding: [24, 24] });
     else if (fit && watchZones.length && zoneLayer) map.fitBounds(zoneLayer.getBounds(), { padding: [24, 24] });
@@ -835,6 +964,7 @@
     set.forEach(function (f) { var v = verdictOf(idOf(f.properties)); if (v) { checked++; if (v === 'real') real++; } });
     $('sShown').textContent = num(shown.length);
     $('sArea').textContent = num(area);
+    $('sAreaHint').textContent = shown.length ? pitchText(area) : '';
     $('sChecked').textContent = checked + ' / ' + set.length;
     $('sAcc').textContent = checked ? Math.round(real / checked * 100) + '%' : '–';
     if (reopen && layerById[reopen]) layerById[reopen].openPopup();
@@ -859,6 +989,132 @@
     leftSel.value = 'eox-' + (before.length ? before[before.length - 1] : EOX_YEARS[0]);
     rightSel.value = EOX_YEARS.indexOf(y) >= 0 ? 'eox-' + y : 'esri';
   }
+  // Alert boxes open below the compare bar that floats over the map on wide screens. On phones the
+  // map's own buttons step aside while a box is open, so they never cover its close button or first line.
+  var narrowMq = window.matchMedia ? window.matchMedia('(max-width: 860px)') : null;
+  function popupOpts() {
+    var top = 10, bar = $('compareBar');
+    if (!(narrowMq && narrowMq.matches) && bar && bar.offsetHeight) top = bar.offsetTop + bar.offsetHeight + 10;
+    var h = map && map.getSize ? map.getSize().y : 600;
+    return { maxWidth: 300, maxHeight: Math.max(220, h - top - 64), autoPanPaddingTopLeft: [12, top], autoPanPaddingBottomRight: [12, 12] };
+  }
+  function syncPopupOpts() {
+    if (!map || !L.setOptions) return;
+    var o = popupOpts();
+    Object.keys(layerById).forEach(function (id) {
+      var pp = layerById[id].getPopup ? layerById[id].getPopup() : null;
+      if (pp) L.setOptions(pp, o);
+    });
+  }
+  // First visit to the map: three short steps, until "Got it" or the first alert opened
+  var GUIDE_KEY = 'ds-map-guide';
+  function guideSeen() { try { return localStorage.getItem(GUIDE_KEY) === '1'; } catch (e) { return true; } }
+  function showGuide(on) {
+    $('mapGuide').hidden = !on;
+    if (!on) { try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) {} }
+  }
+  $('mapGuideOk').addEventListener('click', function () { showGuide(false); });
+  $('mapGuideOpen').addEventListener('click', function () {
+    if (map) map.closePopup();
+    showGuide(true);
+    try { $('mapGuide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+  });
+  // While an alert's box is open, the address bar shows its own link (#map/<lat>,<lng>), so it can be copied or reloaded
+  function popState(id) {
+    if (!map) return;
+    map.getContainer().classList.toggle('pop-open', !!id);
+    if (id && !$('mapGuide').hidden) showGuide(false);   // they've found how it works
+    if (current !== 'map' || !window.history || !history.replaceState) return;
+    var want = id ? '#map/' + id : '#map';
+    if (location.hash !== want) { try { history.replaceState(null, '', want); } catch (e) {} }
+  }
+  function compareOnMap(id) {
+    var cf = findById(id), zp = cf ? zonePair(cf.properties) : null;
+    if (cf && Number(cf.properties.year)) setYearCompare(Number(cf.properties.year));
+    else if (zp) { leftSel.value = 'ov-' + zp.Before.i; rightSel.value = 'ov-' + zp.After.i; }
+    toggle.checked = true;
+    cmpMode = reduceMotion() ? 'slide' : 'flicker';
+    setCompareLayers();
+    setCmpMode(cmpMode);
+    if (layerById[id]) map.fitBounds(layerById[id].getBounds(), { maxZoom: 16, padding: [40, 40] });
+    map.closePopup();
+  }
+
+  // ---- The before/after viewer: an alert's two pictures, large, flicking between them ----
+  var sv = null;   // { el, timer, opener, id } while it is open
+  function openSnapView(id, opener) {
+    var f = findById(id), sp = f ? snapParts(f.properties, f) : null;
+    if (!sp) return;
+    closeSnapView(true);
+    var p = f.properties, el = document.createElement('div');
+    el.className = 'snapview';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'svTitle');
+    el.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    el.innerHTML = '<div class="sv-box">' +
+      '<div class="sv-head"><h3 id="svTitle">' + esc(t('sv.title')) + ' · ' + esc(zoneName(p.zone) || 'Al Dhafra') + '</h3>' +
+      '<button type="button" class="sv-x" data-sv="close" aria-label="' + esc(t('sv.close')) + '">×</button></div>' +
+      '<div class="sv-frame">' + snapPic(sp, 'Before', ' sv-pic') + snapPic(sp, 'After', ' sv-pic') + '</div>' +
+      '<div class="sv-modes" role="group" aria-label="' + esc(t('sv.title')) + '">' +
+      [['flick', 'sv.flick'], ['Before', 'sv.before'], ['After', 'sv.after']].map(function (m) {
+        return '<button type="button" class="btn quiet sm" data-sv="mode" data-v="' + m[0] + '" aria-pressed="false">' + esc(t(m[1])) + '</button>';
+      }).join('') + '</div>' +
+      '<p class="sv-hint">' + esc(t('sv.hint')) + '</p>' +
+      '<p class="sv-dates">' + esc(t('pop.before')) + ': <span dir="ltr">' + esc(p.before_period || '-') + '</span> · ' +
+      esc(t('pop.after')) + ': <span dir="ltr">' + esc(p.after_period || '-') + '</span></p>' +
+      '<div class="sv-actions"><button type="button" class="btn sm" data-sv="map">' + esc(t('sv.map')) + '</button></div>' +
+      '</div>';
+    document.body.appendChild(el);
+    sv = { el: el, timer: null, opener: opener || null, id: id };
+    setSvMode(reduceMotion() ? 'After' : 'flick');
+    el.querySelector('.sv-x').focus();
+  }
+  function setSvMode(m) {
+    if (!sv) return;
+    clearInterval(sv.timer);
+    sv.timer = null;
+    var pics = sv.el.querySelectorAll('.sv-pic');
+    sv.el.querySelectorAll('[data-sv=mode]').forEach(function (x) {
+      var on = x.getAttribute('data-v') === m;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    function show(side) { pics.forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-side') === side); }); }
+    if (m !== 'flick') { show(m); return; }
+    var side = 'Before';
+    show(side);
+    sv.timer = setInterval(function () { side = side === 'Before' ? 'After' : 'Before'; show(side); }, 900);
+  }
+  function closeSnapView(quiet) {
+    if (!sv) return;
+    clearInterval(sv.timer);
+    sv.el.remove();
+    var o = sv.opener;
+    sv = null;
+    if (!quiet && o && document.body.contains(o)) o.focus();
+  }
+  document.addEventListener('click', function (e) {
+    if (!sv) return;
+    if (e.target === sv.el) { closeSnapView(); return; }   // the dark area around the box
+    var x = e.target.closest ? e.target.closest('[data-sv]') : null;
+    if (!x || !sv.el.contains(x)) return;
+    var what = x.getAttribute('data-sv');
+    if (what === 'close') closeSnapView();
+    else if (what === 'mode') setSvMode(x.getAttribute('data-v'));
+    else if (what === 'map') { var id = sv.id; closeSnapView(true); compareOnMap(id); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!sv) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSnapView(); return; }
+    if (e.key !== 'Tab') return;
+    // keep the keyboard inside the viewer while it is open
+    var f = sv.el.querySelectorAll('button'), first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  window.addEventListener('hashchange', function () { closeSnapView(true); });
+
   function focusAlert(id) {
     var layer = layerById[id];
     if (!layer) return;
@@ -871,18 +1127,8 @@
     var b = e.target.closest ? e.target.closest('button[data-act]') : null;
     if (!b || !map) return;
     var id = b.getAttribute('data-id'), act = b.getAttribute('data-act');
-    if (act === 'compare') {
-      var cf = findById(id), zp = cf ? zonePair(cf.properties) : null;
-      if (cf && Number(cf.properties.year)) setYearCompare(Number(cf.properties.year));
-      else if (zp) { leftSel.value = 'ov-' + zp.Before.i; rightSel.value = 'ov-' + zp.After.i; }
-      toggle.checked = true;
-      cmpMode = reduceMotion() ? 'slide' : 'flicker';
-      setCompareLayers();
-      setCmpMode(cmpMode);
-      if (layerById[id]) map.fitBounds(layerById[id].getBounds(), { maxZoom: 16, padding: [40, 40] });
-      map.closePopup();
-      return;
-    }
+    if (act === 'compare') { compareOnMap(id); return; }
+    if (act === 'snapview') { openSnapView(id, b); return; }
     if (act === 'report' || act === 'saw') {
       var parts = id.split(','), af = findById(id);
       pendingPin = [Number(parts[0]), Number(parts[1])];
@@ -930,7 +1176,7 @@
     var p = f.properties, lat = Number(p.lat).toFixed(5), lon = Number(p.lon).toFixed(5);
     var link = location.href.split('#')[0] + '#map/' + id;
     var text = t('share.text', {
-      type: typeName(typeKey(p)), area: num(p.area_m2), zone: zoneName(p.zone) || 'Al Dhafra',
+      type: typeName(shownType(p)), area: num(p.area_m2), zone: zoneName(p.zone) || 'Al Dhafra',
       after: String(p.after_period || '-').replace(' to ', ' – '), loc: lat + ', ' + lon
     }) + '\nhttps://www.google.com/maps?q=' + lat + ',' + lon;
     function showText() {
@@ -965,7 +1211,7 @@
     var file = e.target.files[0];
     if (!file) return;
     var reader = new FileReader();
-    reader.onload = function () { try { setData(JSON.parse(reader.result)); } catch (err) { $('list').innerHTML = '<div class="empty">GeoJSON?</div>'; } };
+    reader.onload = function () { try { loadFailed = false; setData(JSON.parse(reader.result)); } catch (err) { $('list').innerHTML = '<div class="empty">' + esc(t('tools.loadFail')) + '</div>'; } };
     reader.readAsText(file);
   });
   function downloadFile(name, text, type) {
@@ -974,6 +1220,20 @@
     a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
   }
+  $('dlList').addEventListener('click', function () {
+    var base = location.href.split('#')[0];
+    var rows = [['csv.zone', 'csv.type', 'csv.status', 'csv.area', 'csv.conf', 'csv.seen', 'csv.lat', 'csv.lon', 'csv.maps', 'csv.link'].map(function (k) { return t(k); })];
+    filtered().forEach(function (f) {
+      var p = f.properties, lat = Number(p.lat).toFixed(5), lon = Number(p.lon).toFixed(5);
+      rows.push([zoneName(p.zone) || 'Al Dhafra', typeName(shownType(p)), statusText(p), Math.round(Number(p.area_m2) || 0), conf(p),
+        p.year || alertDate(p), lat, lon, 'https://www.google.com/maps?q=' + lat + ',' + lon, base + '#map/' + idOf(p)]);
+    });
+    // the byte-order mark lets Excel read Arabic names correctly
+    var csv = '\ufeff' + rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+    downloadFile('desert-sentinel-alerts.csv', csv, 'text/csv;charset=utf-8');
+  });
+  $('list').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-retry]')) loadAlerts(); });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-reload]')) location.reload(); });
   $('downloadCsv').addEventListener('click', function () {
     var rows = [['set', 'year', 'zone', 'ai_type', 'verdict', 'team_type', 'area_m2', 'confidence', 'lat', 'lon', 'before_period', 'after_period']];
     [['latest', features], ['past', pastAlerts]].forEach(function (pair) {
@@ -1026,7 +1286,8 @@
   var repMap = null, pin = null, pinLatLng = null, pendingPin = null;
   var about = null, pendingAbout = null;   // the alert a report is about, when it was started from that alert's box
   function initRepMap() {
-    if (!repMap) {
+    if (!window.L) noMapLib('repMap');
+    else if (!repMap) {
       repMap = L.map('repMap', { maxZoom: MAX_ZOOM }).setView([23.4, 53.75], 8);
       L.tileLayer(ESRI_URL, { maxZoom: MAX_ZOOM, maxNativeZoom: MAX_ZOOM, attribution: ESRI_ATTR }).addTo(repMap);
       repMap.on('click', function (e) { setPin(e.latlng.lat, e.latlng.lng, false); });
@@ -1042,10 +1303,10 @@
   }
   function renderAbout() {
     $('repAbout').hidden = !about;
-    $('kindNone').hidden = !about;   // "No damage here" only makes sense about an alert
+    $('kindNone').hidden = !about;   // "No damage here" and "cleared" only make sense about an alert
+    $('kindCleared').hidden = !about;
     if (!about) {
-      var none = document.querySelector('input[name=kind][value=none]');
-      if (none) none.checked = false;
+      document.querySelectorAll('input[name=kind][value=none], input[name=kind][value=cleared]').forEach(function (r) { r.checked = false; });
       return;
     }
     var bits = [];
@@ -1057,9 +1318,11 @@
   $('repAboutClear').addEventListener('click', function () { setAbout(null); });
   function setPin(lat, lon, zoom) {
     pinLatLng = [lat, lon];
-    if (pin) pin.setLatLng(pinLatLng);
-    else pin = L.circleMarker(pinLatLng, { radius: 10, color: '#c62828', weight: 3, fillColor: '#e53935', fillOpacity: 0.6 }).addTo(repMap);
-    if (zoom) repMap.setView(pinLatLng, 14);
+    if (repMap) {
+      if (pin) pin.setLatLng(pinLatLng);
+      else pin = L.circleMarker(pinLatLng, { radius: 10, color: '#c62828', weight: 3, fillColor: '#e53935', fillOpacity: 0.6 }).addTo(repMap);
+      if (zoom) repMap.setView(pinLatLng, 14);
+    }
     renderPinInfo();
     $('repErr').textContent = '';
   }
@@ -1076,7 +1339,7 @@
   });
   (function () {
     var d = new Date();
-    $('repDate').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    $('repDate').value = $('repDate').max = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   })();
 
   $('repForm').addEventListener('submit', function (e) {
@@ -1109,10 +1372,17 @@
     if (digits) wa.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(text);
     fl.hidden = !CONFIG.REPORT_FORM_URL;
     if (CONFIG.REPORT_FORM_URL) fl.href = CONFIG.REPORT_FORM_URL;
-    $('repNote').textContent = digits ? t('rep.photoNote') : (CONFIG.REPORT_FORM_URL ? '' : t('rep.noChannel'));
+    $('repNote').textContent = digits ? t('rep.photoNote') : (CONFIG.REPORT_FORM_URL ? t('rep.formHint') : t('rep.noChannel'));
     $('repForm').hidden = true;
     $('repReady').hidden = false;
     $('repReady').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('formLink').addEventListener('click', function () {
+    // opening the form copies the report too, so people only need to paste it
+    var text = $('repText').textContent;
+    try {
+      navigator.clipboard.writeText(text).then(function () { $('repNote').textContent = t('rep.formCopied'); }, function () {});
+    } catch (err) {}
   });
   $('copyBtn').addEventListener('click', function () {
     var btn = this, text = $('repText').textContent;
@@ -1135,7 +1405,7 @@
     $('repReady').hidden = true;
     $('repForm').hidden = false;
     var d = new Date();
-    $('repDate').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    $('repDate').value = $('repDate').max = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   });
 
   // ---------------- get alerts: install the app ----------------
@@ -1153,6 +1423,20 @@
   var justInstalled = false;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvent = e; renderInstall(); });
   window.addEventListener('appinstalled', function () { installEvent = null; justInstalled = true; renderInstall(); });
+  // the buttons people need to find, drawn small inside the steps
+  var STEP_ICONS = {
+    share: '<svg class="step-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>',
+    dots: '<svg class="step-ic" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
+    install: '<svg class="step-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 7v6M9 10l3 3 3-3M8 20h8"/></svg>'
+  };
+  var STEP_COUNT = { ios: 4, android: 3, desktop: 2 };
+  function installSteps(kind) {
+    var out = [];
+    for (var i = 1; i <= STEP_COUNT[kind]; i++) {
+      out.push('<li>' + esc(t('al.' + kind + '.' + i)).replace(/\{(share|dots|install)\}/g, function (m, k) { return STEP_ICONS[k]; }) + '</li>');
+    }
+    return '<ol class="how-steps">' + out.join('') + '</ol>';
+  }
   function renderInstall() {
     var standalone = isStandalone(), done = standalone || justInstalled;
     $('installBtn').hidden = done;
@@ -1162,8 +1446,10 @@
     // install steps for this device first, the others under "Using a different device?"
     var kind = deviceKind();
     var others = ['ios', 'android', 'desktop'].filter(function (k) { return k !== kind; });
-    $('installHowMain').textContent = t('al.how.' + kind);
-    $('installHowOther').innerHTML = others.map(function (k) { return '<li>' + esc(t('al.how.' + k)) + '</li>'; }).join('');
+    $('installHowMain').innerHTML = installSteps(kind);
+    $('installHowOther').innerHTML = others.map(function (k) { return '<li><b>' + esc(t('al.dev.' + k)) + '</b>' + installSteps(k) + '</li>'; }).join('');
+    // iPhone has no install button for websites, so its steps show straight away
+    if (kind === 'ios' && !done) { $('installBtn').hidden = true; $('installHow').hidden = false; }
   }
   $('installBtn').addEventListener('click', function () {
     if (installEvent) {
@@ -1185,6 +1471,7 @@
 
   // ---------------- get alerts: areas and notifications ----------------
   var OS = null;          // OneSignal, once loaded
+  var osFailed = false;   // OneSignal could not load (no signal, or blocked by an ad blocker)
   var AREA_KEY = 'ds-areas';
   var savedNow = false;  // areas saved on this visit (shown while alerts are still being set up)
   function zoneTag(z) { return 'zone_' + String(z).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
@@ -1238,12 +1525,12 @@
       st.textContent = savedNow && saved.length ? t('al.savedSoon', { z: areaNames(saved) }) : t('al.soon');
       return;
     }
-    if (!OS) { st.textContent = ''; return; }
+    if (!OS) { st.textContent = osFailed ? t('al.loadFail') : ''; return; }
     if (on && saved.length) {
       st.textContent = '✓ ' + t('al.statusOn', { z: areaNames(saved) });
       st.classList.add('ok-text');
     } else {
-      st.textContent = t('al.statusOff');
+      st.textContent = t(!on && permNow() === 'denied' ? 'al.denied' : 'al.statusOff');
     }
   }
   function sendTags(list) {
@@ -1262,15 +1549,55 @@
     try { localStorage.setItem(AREA_KEY, JSON.stringify(list)); } catch (e) {}
     savedNow = true;
     if (!CONFIG.ONESIGNAL_APP_ID) { renderPush(); return; }
-    if (!OS) { err.textContent = t('al.unsupported'); return; }
+    if (isIOS() && !isStandalone()) {
+      // iPhone sends alerts only to the app on the home screen, not to Safari
+      err.textContent = t('al.iosFirst');
+      $('installHow').hidden = false;
+      return;
+    }
+    if (!OS) { err.textContent = t(osFailed ? 'al.loadFail' : 'al.loading'); return; }
     if (!OS.Notifications.isPushSupported()) { err.textContent = t('al.unsupported'); return; }
-    if (window.Notification && Notification.permission === 'denied') { err.textContent = t('al.denied'); return; }
-    Promise.resolve(OS.User.PushSubscription.optIn()).then(function () {
-      if (window.Notification && Notification.permission === 'denied') { err.textContent = t('al.denied'); return; }
+    var perm = permNow(), btn = this, st = $('pushStatus');
+    if (perm === 'denied') { renderPush(); return; }   // the status line says how to unblock it
+    // Say what is happening at every step: on laptops the browser's question is easy to miss
+    // (Edge and Chrome often show it only as a small bell in the address bar).
+    btn.disabled = true;
+    st.classList.remove('ok-text');
+    st.textContent = t(perm === 'granted' ? 'al.connecting' : 'al.asking');
+    // asked inside the click, so the browser shows its question
+    var asked = perm === 'granted' ? Promise.resolve() : Promise.resolve(OS.Notifications.requestPermission());
+    asked.then(function () {
+      var now = permNow();
+      if (now === 'denied') throw 'denied';
+      if (now !== 'granted') throw 'noPrompt';
+      st.textContent = t('al.connecting');
+      return Promise.resolve(OS.User.PushSubscription.optIn()).then(function () { return waitOptedIn(15000); });
+    }).then(function (on) {
+      if (!on) throw 'subFail';
       sendTags(list);
+    }).catch(function (why) {
+      if (why !== 'denied') err.textContent = t(why === 'noPrompt' ? 'al.noPrompt' : 'al.subFail');
+    }).then(function () {
+      btn.disabled = false;
       renderPush();
-    }, function () { err.textContent = t('al.denied'); });
+    });
   });
+  // the browser's own answer: 'granted', 'denied' or 'default' (not asked yet, or the question was closed)
+  function permNow() {
+    if (window.Notification && Notification.permission) return Notification.permission;
+    return OS && OS.Notifications.permission ? 'granted' : 'default';
+  }
+  // after "Allow", the alert service takes a moment to sign this device up
+  function waitOptedIn(ms) {
+    return new Promise(function (resolve) {
+      var start = Date.now();
+      (function poll() {
+        if (pushOn()) return resolve(true);
+        if (Date.now() - start > ms) return resolve(false);
+        setTimeout(poll, 400);
+      })();
+    });
+  }
   $('pushOff').addEventListener('click', function () {
     if (OS) Promise.resolve(OS.User.PushSubscription.optOut()).then(renderPush, renderPush);
   });
@@ -1293,6 +1620,12 @@
     var sdk = document.createElement('script');
     sdk.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
     sdk.defer = true;
+    sdk.onerror = function () {
+      osFailed = true;
+      renderPush();
+      // still keep a copy of the website, so it opens with a weak signal
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('OneSignalSDKWorker.js', { scope: BASE }).catch(function () {});
+    };
     document.head.appendChild(sdk);
   } else if ('serviceWorker' in navigator) {
     // No notifications yet, but still register the worker so the app can be installed and opens offline.
@@ -1315,8 +1648,5 @@
     .then(function (r) { return r.ok ? r.json() : null; })
     .catch(function () { return null; })
     .then(setHistory);
-  fetch('data/alerts.geojson')
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .catch(function () { return null; })
-    .then(setData);
+  loadAlerts();
 })();

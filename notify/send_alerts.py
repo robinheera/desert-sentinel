@@ -81,8 +81,8 @@ def build_notification(props, app_id, site):
         "target_channel": "push",
         "headings": {"en": "Desert Sentinel: new alert", "ar": "حارس الصحراء: تنبيه جديد"},
         "contents": {
-            "en": f"{kind_en}, about {area:,} m², {zone}. Confidence {conf}%. Tap to see it on the map.",
-            "ar": f"{kind_ar}، حوالي {area:,} م²، {ZONES_AR.get(zone, zone)}. الثقة {conf}%. اضغط لرؤيته على الخريطة.",
+            "en": f"{kind_en}, about {area:,} m², {zone}. Change strength {conf}%. Tap to see it on the map.",
+            "ar": f"{kind_ar}، حوالي {area:,} م²، {ZONES_AR.get(zone, zone)}. قوة التغيّر {conf}%. اضغط لرؤيته على الخريطة.",
         },
         # people who chose this area, or "All areas"
         "filters": [
