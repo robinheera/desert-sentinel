@@ -22,6 +22,18 @@ Desert Sentinel compares free Sentinel-2 satellite images of chosen Al Dhafra zo
 
 ---
 
+## What's new
+
+- **Free alerts for everyone, not only inspectors.** Landowners and residents choose an area and get a phone notification when the ground changes there. No app store, no phone number.
+- **Built for bare desert.** It compares each place with the same weeks a year earlier, so season and dune shadows don't look like damage. It uses the Bare Soil Index and leaves out towns and farms.
+- **It says what kind of damage.** An AI sorts every change into dumped waste, digging, vehicle tracks or moving sand, and drops new changes caused by moving sand.
+- **It learns every week.** Our checks, helped by residents' reports, retrain the AI on each weekly run, and anyone can see our checks and the accuracy on the site.
+- **Seven years of history.** A look-back finds new change sites in every year since 2019 (217 in our zones), so you can see which years and areas changed most.
+- **Local eyes on the ground.** Green Valley's delivery drivers will report dumping they see on their routes around Madinat Zayed, adding ground reports to the satellite alerts.
+- **Free and open.** It costs nothing to run, the code is open (MIT licence), and adding a new area is one setting.
+
+---
+
 ## The problem
 
 Al Dhafra's desert is being damaged by dumped construction and other waste, illegal digging, and vehicles driving into sensitive areas. Some of this damage can never be undone:
@@ -147,6 +159,8 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 | **Global Forest Watch alerts** | Free, automatic satellite alerts | Made for forest loss. Bare desert changes like dumps and pits aren't covered |
 | **Commercial satellite monitoring** (e.g. Planet, Maxar) | Very sharp, frequent images | Paid, and the data still has to be analysed by someone |
 | **Desert Sentinel** | **Free, built for the desert** (Bare Soil Index, sand filter, farm/town mask), sorts changes by type, sends alerts to inspectors **and** landowners, takes resident reports, works in English and Arabic | Limited to what 10 m pixels can see (see Limits) |
+| **Free satellite viewers** (e.g. Copernicus Browser) | Free, recent Sentinel-2 images | You have to know where to look and compare by eye: no alerts and no damage types |
+| **Reporting to the municipality by phone** | Goes straight to the people who act | Only covers damage someone happens to see, and callers can't show before and after images |
 
 ---
 
