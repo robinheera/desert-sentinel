@@ -6,6 +6,8 @@ Built for the **Tatweer Hackathon, Edition 2, Track 1: Environment**.
 
 🌐 **Live site:** https://robinheera.github.io/desert-sentinel/
 
+🎬 **Demo video:** PASTE-YOUR-YOUTUBE-LINK-HERE
+
 🗺️ **Jump straight to the alert map:** https://robinheera.github.io/desert-sentinel/#map
 
 🎥 **Tester video:** https://www.youtube.com/watch?v=85sOlbf6y2E (two testers on their own phones, recorded before the changes we made from their feedback)
@@ -14,11 +16,29 @@ Built for the **Tatweer Hackathon, Edition 2, Track 1: Environment**.
 
 🧭 **Handover guide:** [docs/HANDOVER.md](docs/HANDOVER.md): what runs where, the weekly duty and how to fix common problems
 
+Numbers in this README are as of 16 December 2026. The map keeps updating every Wednesday, so newer alerts may appear, first with the AI's check until our team checks them.
+
 ---
 
 ## Summary
 
 Desert Sentinel compares free Sentinel-2 satellite images of chosen Al Dhafra zones and flags places in the open desert where the ground has changed sharply: new dumps, pits and vehicle track networks. Towns, farm plots and buildings are left out, because they change for normal reasons. A classifier, trained on the team's checks, sorts each change by type and drops new changes caused by moving sand. Inspectors then get an alert with the location, size and a before-and-after view. Residents can report damage, landowners can get alerts for their own area, and the website works in English and Arabic and can be installed on a phone as a web app.
+
+---
+
+## Changes since Milestone 3
+
+At Milestone 3 on 15 December we had the working site and two outside testers, who rated its usefulness 3 out of 5. Since then:
+
+| When | What changed | See it |
+|---|---|---|
+| 16 Dec | **The four changes our testers asked for:** before and after pictures that open large and flick between the two, a "Who it helps" section on the home page, the AI's own check on alerts our team hasn't checked yet, and a "Cleared now" report so we look again when waste is removed | [What we learned](proof/testers/README.md#what-we-learned) |
+| 16 Dec | **It runs by itself.** The weekly check now runs on GitHub Actions every Wednesday at no cost: it finds new changes, sorts them, updates the map and sends alerts | [Weekly runs](https://github.com/robinheera/desert-sentinel/actions/workflows/weekly-check.yml) |
+| 16 Dec | **Every alert checked.** We checked 32 more alerts in Google Earth, so all 58 on the map are now checked (81 checks in all): 31 are real damage. The AI had labelled 29 of the 32 first and was right on 25 (86%) | [Proof](#proof), [`data/checks.json`](data/checks.json) |
+| 16 Dec | **Easier to read.** Every number has a plain-words explanation, sizes are also given in football pitches, "confidence" is now called change strength, first-time visitors get a 3-step guide, and moving-sand alerts show in blue | [Live site](https://robinheera.github.io/desert-sentinel/) |
+| 17 Dec | **Local partner.** Green Valley Bottled Drinking Water signed a letter: its drivers, who deliver in Madinat Zayed, will report dumping they see on their routes, and it will turn on alerts | [Partnership](partnership/README.md) |
+| 18 Dec | **Second test round.** We showed both testers the new version, and both now rate its usefulness 4 out of 5, up from 3 | [Second round](proof/testers/README.md#second-round-18-december-after-our-changes) |
+| 16–18 Dec | **More proof, and ready to hand over.** Photos of the same kinds of damage near Al Ain, the real fines for it, who runs it and what it costs, a handover guide, an 8-slide pitch deck and a demo video | [On the ground](#what-it-looks-like-on-the-ground), [Running it for real](#running-it-for-real), [handover guide](docs/HANDOVER.md), [deck](pitch/desert-sentinel-pitch.pdf) |
 
 ---
 
@@ -78,7 +98,7 @@ Our team photographed the same kinds of damage in the desert near Al Ain. These 
 | Feature | Where | Status |
 |---|---|---|
 | Satellite change detection (Sentinel-2, brightness + Bare Soil Index), towns, farms and buildings left out | `earth-engine/change_detection.js` | ✅ run on real images |
-| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py`, `data/training.geojson` | ✅ trained on all of the team's checks (81 alerts by 16 Dec), at most 10 pixels from each so big alerts don't outweigh small ones. After the 16 Dec check, all 58 alerts on the map have a type: 19 vehicle tracks, 6 digging, 5 dumped waste, 28 natural sand. **Tested on 29 alerts the team checked only after the AI had labelled them: right on 25 (86%)** |
+| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py`, `data/training.geojson` | ✅ trained on all of the team's checks (81 alerts by 16 Dec), at most 10 pixels from each so big alerts don't outweigh small ones. After the 16 Dec run, the AI's types for the 58 alerts on the map are 19 vehicle tracks, 6 digging, 5 dumped waste and 28 natural sand (our own checks find 31 of them real). **Tested on 29 alerts the team checked only after the AI had labelled them: right on 25 (86%)** |
 | One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Notify is on (first alert sent 10 December). Classify is on: each run gives every alert a type |
 | Weekly automatic check on GitHub, so nobody has to run it | `.github/workflows/weekly-check.yml` | ✅ running: its first run, on 15 Dec, updated the map by itself. It runs every Wednesday (see [Automatic weekly check](#automatic-weekly-check)) |
 | Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` | ✅ run on real images |
