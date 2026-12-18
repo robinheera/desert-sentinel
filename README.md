@@ -22,6 +22,18 @@ Desert Sentinel compares free Sentinel-2 satellite images of chosen Al Dhafra zo
 
 ---
 
+## What's new
+
+- **Free alerts for everyone, not only inspectors.** Landowners and residents choose an area and get a phone notification when the ground changes there. No app store, no phone number.
+- **Built for bare desert.** It compares each place with the same weeks a year earlier, so season and dune shadows don't look like damage. It uses the Bare Soil Index and leaves out towns and farms.
+- **It says what kind of damage.** An AI sorts every change into dumped waste, digging, vehicle tracks or moving sand, and drops new changes caused by moving sand.
+- **It learns every week.** Our checks, helped by residents' reports, retrain the AI on each weekly run, and anyone can see our checks and the accuracy on the site.
+- **Seven years of history.** A look-back finds new change sites in every year since 2019 (217 in our zones), so you can see which years and areas changed most.
+- **Local eyes on the ground.** Green Valley's delivery drivers will report dumping they see on their routes around Madinat Zayed, adding ground reports to the satellite alerts.
+- **Free and open.** It costs nothing to run, the code is open (MIT licence), and adding a new area is one setting.
+
+---
+
 ## The problem
 
 Al Dhafra's desert is being damaged by dumped construction and other waste, illegal digging, and vehicles driving into sensitive areas. Some of this damage can never be undone:
@@ -30,6 +42,16 @@ Al Dhafra's desert is being damaged by dumped construction and other waste, ille
 - The **"Al Dhafra Deserves"** campaign has targeted random dumping and damage to the landscape across the region ([Khaleej Times](https://www.khaleejtimes.com/uae/abu-dhabi/dispose-of-your-waste-properly-or-face-fines-of-up-to-dh100000-in-uae)).
 
 Today, damage is found through campaigns, inspection teams and chance sightings. **Al Dhafra is too large to patrol**, so damage is often found late, after it can't be undone, or not at all.
+
+### Why it fits Track 1: Environment
+
+Track 1 asks for ways to protect Al Dhafra's water and nature, and spotting pollution early and alerting people is one of the track's own ideas. Desert Sentinel does exactly that for the open desert: it spots dumping, digging and vehicle damage early and alerts the people who can act.
+
+**It is happening now, in our two zones:** 31 of the 58 alerts we checked are real damage, and our look-back found new change sites in every year since 2020, from 16 to 40 a year.
+
+**People in Al Dhafra say so too:**
+- A civil engineer working on a project in Al Dhafra: "Because desert areas are so vast, unauthorized digging and sand removal can easily go unnoticed without consistent monitoring."
+- Green Valley, which delivers water in Madinat Zayed: "a clean desert matters to all of us." ([their letter](partnership/Green-Valley-letter.pdf))
 
 ### What it looks like on the ground
 
@@ -129,7 +151,7 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 | Alerts checked against Google Earth historical imagery | **49 of 50** alerts chosen in advance by a fixed rule were checked: **23 were real damage (47%)** (11 vehicle tracks, 7 dumped waste, 5 digging) and 26 were false alarms. A second team member re-checked 10 of them and agreed on all 9 that could be compared | `proof/alert-check-plan.md`, `proof/desert_sentinel_accuracy.csv` |
 | More checks by the team, 16 December | **32 more** alerts checked in Google Earth's historical imagery, so **all 58 alerts on the map are now checked** (81 checks in all): 31 of the 58 are real damage. The AI had labelled 29 of the 32 before they were checked and was **right on 25 (86%)**: 13 of its 14 damage calls were real damage, and 12 of its 15 moving-sand calls were moving sand (the other 3 were vehicle tracks). A second team member went through the 32 as well and agreed with all of them (no file was kept of that second check) | `data/checks.json`, `data/training.geojson` |
 | New change sites found since 2019 | **217** change sites (2020: 38, 2021: 38, 2022: 34, 2023: 16, 2024: 25, 2025: 26, 2026: 40), down from 1,263 with the towns and farm belt left out. Not yet checked | `data/history_summary.csv` |
-| Real Al Dhafra testers (with consent, no names) | Done: someone who grew up in Al Dhafra, whose father owns a garage in Madinat Zayed, and a civil engineer working on a project in Al Dhafra. Both sent a test report and turned on alerts. The video shows the site before the changes we made from their feedback | `proof/testers/`, [test video](https://www.youtube.com/watch?v=85sOlbf6y2E) |
+| Real Al Dhafra testers (with consent, no names) | Done: someone who grew up in Al Dhafra, whose father owns a garage in Madinat Zayed, and a civil engineer working on a project in Al Dhafra. Both sent a test report and turned on alerts. The video shows the site before the changes we made from their feedback. We showed both testers the new version on 18 December, and both now rate its usefulness **4 out of 5**, up from 3 on 15 December | `proof/testers/`, [test video](https://www.youtube.com/watch?v=85sOlbf6y2E) |
 | Live alert from a fresh satellite image, received as a notification | Done: an alert from the 10 December run reached a team phone and opened the map | `proof/alerts/` |
 | Devices signed up for alerts | **11** by 16 December (OneSignal's count), counting our own and our testers' test phones | OneSignal dashboard |
 | Partner letters or emails | **Done:** Green Valley Bottled Drinking Water, which delivers in Madinat Zayed and Habshan, signed a letter on 17 December 2026: its drivers will report dumping they see on their routes through the Report damage page, and it will turn on alerts for its areas | [`partnership/Green-Valley-letter.pdf`](partnership/Green-Valley-letter.pdf) |
@@ -146,9 +168,20 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 | **Google Earth historical imagery** | Free, detailed | Someone has to look manually, there are no alerts, and updates are irregular |
 | **Global Forest Watch alerts** | Free, automatic satellite alerts | Made for forest loss. Bare desert changes like dumps and pits aren't covered |
 | **Commercial satellite monitoring** (e.g. Planet, Maxar) | Very sharp, frequent images | Paid, and the data still has to be analysed by someone |
+| **Free satellite viewers** (e.g. Copernicus Browser) | Free, recent Sentinel-2 images | You have to know where to look and compare by eye: no alerts and no damage types |
+| **Reporting to the municipality by phone** | Goes straight to the people who act | Only covers damage someone happens to see, and callers can't show before and after images |
 | **Desert Sentinel** | **Free, built for the desert** (Bare Soil Index, sand filter, farm/town mask), sorts changes by type, sends alerts to inspectors **and** landowners, takes resident reports, works in English and Arabic | Limited to what 10 m pixels can see (see Limits) |
 
 ---
+
+## Running it for real
+
+| | |
+|---|---|
+| **Who runs it** | Our team, taking turns: about 20 minutes every Wednesday to check that the weekly run worked and to check new alerts (see the [handover guide](docs/HANDOVER.md)). A municipality or Tadweer team can take it over with the same guide |
+| **What it costs** | AED 0 a month today: free Sentinel-2 images, Earth Engine's free monthly quota for noncommercial projects, GitHub Actions and Pages, and OneSignal's free web push. A government team running it as part of daily operations would need Earth Engine's paid plan ([Google's terms](https://earthengine.google.com/noncommercial)) |
+| **Who benefits** | Inspectors: 58 places to check instead of 224 km² of desert, 31 of them real damage. Landowners and residents: free alerts for their area, and a report that takes under 30 seconds. Green Valley's drivers report from their routes around Madinat Zayed |
+| **Growing it** | Adding a zone is one setting in `pipeline/config.json`, at no extra cost within the free quota |
 
 ## Limits
 

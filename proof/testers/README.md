@@ -56,3 +56,12 @@ Both test reports reached the team's Microsoft Form on 15 December. They arrived
 | Tester 1 asked what happens if the waste is cleared later. | Done on 15 December: anyone can now report "Cleared now" on an alert, including ones the team has confirmed, so the team knows to look again. |
 
 After the tests we also made the site easier for the people it is for. Every number now has a one-line explanation in plain words, and areas are also given in football pitches. The "confidence" that Tester 2 filtered by is now called **change strength**, which is what it measures. The map shows a 3-step guide on the first visit, and on an iPhone the steps to add the app show straight away.
+
+## Second round, 18 December: after our changes
+
+We showed both testers the new version on 18 December, with the changes in the table above. Both now rate its usefulness **4 out of 5**, up from 3 on 15 December.
+
+| How useful is it, from 1 to 5? | Tester 1 | Tester 2 |
+|---|---|---|
+| 15 December, the version in the test video | 3 | 3 |
+| 18 December, the new version | 4 | 4 |
