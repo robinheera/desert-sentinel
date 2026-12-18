@@ -871,6 +871,20 @@
     return '<div class="pop-ai"><b>' + esc(t('pop.aiCheck', { t: what })) + '.</b>' +
       (k === 'unclassified' ? '' : ' <span>' + esc(t('pop.aiHow')) + '</span>') + '</div>';
   }
+  // once the team has checked an alert, its box still shows what the AI said, and whether the team agreed
+  function aiAgrees(p, v, lab) {
+    var k = typeKey(p);
+    if (v === 'false') return k === 'natural sand';
+    if (k === 'natural sand') return false;
+    return lab === 0 || lab === 1 || lab === 2 ? CLASS_KEYS[lab] === k : true;   // real damage without one type: any damage type counts
+  }
+  function aiCheckedHtml(p, v, lab) {
+    var k = typeKey(p);
+    if (k === 'unclassified') return '';
+    var what = k === 'natural sand' ? t('pop.aiSand') : typeName(k);
+    return '<div class="pop-ai"><b>' + esc(t('pop.aiCheck', { t: what })) + '.</b> <span>' +
+      esc(t(aiAgrees(p, v, lab) ? 'pop.aiAgree' : 'pop.aiDiffer')) + '</span></div>';
+  }
   function sawBtn(k, id) {
     return '<button class="btn quiet sm" type="button" data-act="saw" data-v="' + k + '" data-id="' + id + '">' +
       esc(k === 'none' ? t('pop.seenNone') : k === 'cleared' ? t('pop.seenCleared') : typeName(k)) + '</button>';
@@ -913,6 +927,7 @@
       : '<div class="pop-team">' + (v
         ? esc(t('pop.checkedBy')) + ': ' + esc(v === 'real' ? t('pop.real') : t('pop.false')) +
           (v === 'real' && lab !== undefined && lab !== 3 ? ' · ' + esc(labelName(lab)) : '') +
+          aiCheckedHtml(p, v, lab) +
           // real damage can be cleared up later: anyone who has been there since can tell the team
           (v === 'real' ? '<div class="pop-what">' + esc(t('pop.gone')) + '</div><div class="pop-actions">' + sawBtn('cleared', id) + '</div>' : '')
         : aiCheckHtml(p) +

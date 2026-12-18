@@ -10,6 +10,10 @@ Built for the **Tatweer Hackathon, Edition 2, Track 1: Environment**.
 
 🎥 **Tester video:** https://www.youtube.com/watch?v=85sOlbf6y2E (two testers on their own phones, recorded before the changes we made from their feedback)
 
+📊 **Pitch deck (8 slides):** [PDF](pitch/desert-sentinel-pitch.pdf) · [PowerPoint](pitch/desert-sentinel-pitch.pptx)
+
+🧭 **Handover guide:** [docs/HANDOVER.md](docs/HANDOVER.md): what runs where, the weekly duty and how to fix common problems
+
 ---
 
 ## Summary
@@ -60,7 +64,7 @@ Our team photographed the same kinds of damage in the desert near Al Ain. These 
 | Inspector checks (Real damage / False alarm), with accuracy calculated live. Visitors see the team's checks without the buttons | `#inspector` | ✅ |
 | Share button, Google Maps directions and a direct link for every alert (the address bar shows it while the alert is open) | `#map/<lat>,<lng>` | ✅ |
 | Resident damage reports pinned on a map. The form button also copies the report, so people only paste it | `#report` | ✅ on: reports go to the team's Microsoft Form (tested 10 December) |
-| AI check and ground reports: an alert the team hasn't checked shows the AI's own check (for example *AI check: Digging*), learned from the team's checks. Anyone who has been there taps what they saw (dumped waste, digging, vehicle tracks, no damage, or cleared now), and on confirmed damage they can report that it has been cleared. The report goes to the team with a link to the alert. The map only changes after the team checks it | alert box on `#map` → `#report` | ✅ |
+| AI check and ground reports: an alert the team hasn't checked shows the AI's own check (for example *AI check: Digging*), learned from the team's checks. Anyone who has been there taps what they saw (dumped waste, digging, vehicle tracks, no damage, or cleared now), and on confirmed damage they can report that it has been cleared. The report goes to the team with a link to the alert. The map only changes after the team checks it. Once the team has checked an alert, its box shows both checks and whether the team agreed with the AI | alert box on `#map` → `#report` | ✅ |
 | Free phone notifications by area (no phone numbers collected) | `#alerts`, `notify/send_alerts.py` | ✅ on: first alert reached a team phone on 10 December. 11 devices had signed up by 16 December, counting our own and our testers' test phones |
 | English / Arabic with one button (choice remembered) | all pages | ✅ |
 | Plain words for the people it is for: every number has a one-line explanation (areas also in football pitches), a 3-step guide on the first visit to the map, and install steps with the buttons drawn (on an iPhone they show straight away) | all pages | ✅ |
@@ -76,15 +80,16 @@ Our team photographed the same kinds of damage in the desert near Al Ain. These 
 3. **Classify.** A random forest, trained on the alerts the team has checked, decides whether each patch is **dumped waste**, **digging**, **vehicle tracks** or only **moving sand** (shown as Natural sand on the map). Each checked alert gives it at most 10 pixels, so one big alert can't outweigh many small ones. New patches it calls moving sand are dropped. Alerts already on the map keep their place and show the type it gives them, so a checked alert never disappears.
 4. **Publish.** Only new alerts are added to `data/alerts.geojson`, each with the date it was first seen. The website shows them on the map right away.
 5. **Notify.** Each new alert is sent as a free web-push notification only to people who chose that area. Tapping it opens the map at that alert.
-6. **Check and improve.** Inspectors mark alerts Real or False alarm. People who have been to an unchecked alert can also report what is there, and the team uses those reports when it checks. The checks give the published accuracy figure and become new training data for the classifier.
+6. **Check and improve.** Inspectors mark alerts Real damage or False alarm. People who have been to an unchecked alert can also report what is there, and the team uses those reports when it checks. The checks give the published accuracy figure and become new training data for the classifier.
 
 ### It keeps working after the hackathon
 
 The AI does the first check of every alert, so the map stays useful even when the team has no time to check. People only make it better:
 
 1. **The AI checks every alert, every week.** GitHub runs the satellite check by itself every Wednesday (see [Automatic weekly check](#automatic-weekly-check)), and anyone can also run it by hand. Each run trains the classifier again on all of the team's checks so far, then gives every alert a type. On the map, an alert the team hasn't checked shows that type as the AI's check, for example *AI check: Digging*.
-2. **People correct it when they can.** When the team has time, inspectors mark alerts Real or False alarm and fix the type where the AI was wrong. Anyone who has been there can report what they saw, including that damage has been cleared.
+2. **People correct it when they can.** When the team has time, inspectors mark alerts Real damage or False alarm and fix the type where the AI was wrong. Anyone who has been there can report what they saw, including that damage has been cleared.
 3. **The AI learns from the corrections.** The team downloads its checks as the training file (see [Train the classifier](#4-train-the-classifier)). The next run learns from them and checks every alert again.
+4. **Our team keeps it going.** After the hackathon we take turns looking after it, with no end date: checking that each weekly run worked, checking new alerts in Google Earth and publishing the checks. The [handover guide](docs/HANDOVER.md) has the weekly duty step by step, the accounts and keys (names only, never the keys) and fixes for common problems.
 
 The loop needs no paid service (see [Testable claims](#testable-claims)) and nobody has to remember to run it.
 
@@ -93,10 +98,10 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 ## Demo flow for judges
 
 1. **Home** (`#home`): see the newest alert on the globe, the km² being watched and the date of the last satellite check.
-2. **Alert map** (`#map`): open any alert. Its box shows the **before and after** satellite images side by side, with a ring around what changed. Tap them to see them large, **flicking** back and forth so the change blinks; *Compare here* compares them on the map with a slider or flicker. *Directions* opens the route in Google Maps, and the Google Earth link shows sharper older imagery of the same spot. Sort the list by **Nearest to me** to see what is close to you.
+2. **Alert map** (`#map`): open any alert. Its box shows the **before and after** satellite images side by side, with a ring around what changed. Tap them to see them large, **flicking** back and forth so the change blinks; *Compare here* compares them on the map with a slider or flicker. *Directions* opens the route in Google Maps, and the Google Earth link shows sharper older imagery of the same spot. Under the pictures, the box shows the team's check, the AI's own check and whether they agree. Sort the list by **Nearest to me** to see what is close to you.
 3. **Past years**: switch the map to *Past years* to see new change sites every year since 2019.
 4. **Checks** (inspectors and the team): open https://robinheera.github.io/desert-sentinel/#inspector once on a device to show the Real damage / False alarm buttons and the team's tools there. Mark an alert and the accuracy updates at once. Everyone else sees the team's published checks (`data/checks.json`) in each alert's box, without the buttons. `#inspector-off` hides them again, and `#inspector-clear` makes that device forget its own checks once they are published.
-5. **Report** (`#report`): pin a piece of damage on the map and send it. Or open an alert that shows an *AI check* and tap what is there (for example **No damage**): the report opens with the alert already filled in.
+5. **Report** (`#report`): pin a piece of damage on the map and send it. Or open a confirmed alert and tap **Cleared now** if the damage has gone: the report opens with the alert already filled in.
 6. **Get alerts** (`#alerts`): choose an area and turn on notifications.
 7. Press the language button to switch the whole site to **Arabic**.
 
@@ -105,7 +110,7 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 ## Testable claims
 
 - **It finds damage at truckload scale.** Any new change of about 800 m² or more (8 Sentinel-2 pixels) in the open desert of a watch zone becomes an alert.
-- **Every alert explains itself.** Each one has a location, size, the dates of the images compared and a before/after view. Its type is added once the classifier is trained.
+- **Every alert explains itself.** Each one has a location, size, the dates of the images compared and a before/after view. It also shows the AI's type and, once checked, the team's.
 - **Anyone can check the accuracy.** The team's checks are published in `data/checks.json` and shown on the website.
 - **It costs nothing to run.** Sentinel-2 data, Earth Engine (non-commercial use), GitHub Pages and OneSignal's web push are all free.
 - **No app store or phone number is needed.** The site installs from the browser and notifications go out by web push.
@@ -122,7 +127,7 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 | Alerts on the map | **58** in the open desert: 33 kept from earlier runs and 25 new from the pipeline's second run. The 305 earlier alerts inside the towns and farm belt were removed | `data/alerts.geojson` |
 | Before and after images of 3 clear sites | Done | `proof/sites/` |
 | Alerts checked against Google Earth historical imagery | **49 of 50** alerts chosen in advance by a fixed rule were checked: **23 were real damage (47%)** (11 vehicle tracks, 7 dumped waste, 5 digging) and 26 were false alarms. A second team member re-checked 10 of them and agreed on all 9 that could be compared | `proof/alert-check-plan.md`, `proof/desert_sentinel_accuracy.csv` |
-| More checks by the team, 16 December | **32 more** alerts checked in Google Earth's historical imagery, so **all 58 alerts on the map are now checked** (81 checks in all): 31 of the 58 are real damage. The AI had labelled 29 of the 32 before they were checked and was **right on 25 (86%)**: 13 of its 14 damage calls were real damage, and 12 of its 15 moving-sand calls were moving sand (the other 3 were vehicle tracks) | `data/checks.json`, `data/training.geojson` |
+| More checks by the team, 16 December | **32 more** alerts checked in Google Earth's historical imagery, so **all 58 alerts on the map are now checked** (81 checks in all): 31 of the 58 are real damage. The AI had labelled 29 of the 32 before they were checked and was **right on 25 (86%)**: 13 of its 14 damage calls were real damage, and 12 of its 15 moving-sand calls were moving sand (the other 3 were vehicle tracks). A second team member went through the 32 as well and agreed with all of them (no file was kept of that second check) | `data/checks.json`, `data/training.geojson` |
 | New change sites found since 2019 | **217** change sites (2020: 38, 2021: 38, 2022: 34, 2023: 16, 2024: 25, 2025: 26, 2026: 40), down from 1,263 with the towns and farm belt left out. Not yet checked | `data/history_summary.csv` |
 | Real Al Dhafra testers (with consent, no names) | Done: someone who grew up in Al Dhafra, whose father owns a garage in Madinat Zayed, and a civil engineer working on a project in Al Dhafra. Both sent a test report and turned on alerts. The video shows the site before the changes we made from their feedback | `proof/testers/`, [test video](https://www.youtube.com/watch?v=85sOlbf6y2E) |
 | Live alert from a fresh satellite image, received as a notification | Done: an alert from the 10 December run reached a team phone and opened the map | `proof/alerts/` |
@@ -216,6 +221,8 @@ GitHub runs the pipeline every Wednesday (`.github/workflows/weekly-check.yml`),
 
 If a run fails, GitHub emails the person who set it up. Keys never go in the repository: they live only in GitHub's encrypted secrets.
 
+Each run saves its results as a commit under a team member's name, so these commits keep appearing after the hackathon. They change only `data/alerts.geojson` and `notify/sent_alerts.json`.
+
 ### 3. Earth Engine script (manual alternative)
 
 1. Sign in at https://code.earthengine.google.com (free for non-commercial use).
@@ -301,9 +308,16 @@ data/
 
 proof/                             detection runs, run log, check plan, screenshot, site images, first alert video, accuracy table, testers' feedback (`proof/testers/`), ground photos near Al Ain (`proof/ground/`)
 partnership/                       letters or emails from Al Dhafra partners
+docs/HANDOVER.md                   handover guide: what runs where, the weekly duty, fixes
+pitch/                             pitch deck (PDF and PowerPoint)
 ```
 
 ---
+
+## AI tools used
+
+- **Claude** (Anthropic): planning, research, code drafting, and drafting the pitch deck and the handover guide. Every commit was made by a team member.
+- The site's own AI, which labels each alert, is a random forest classifier in Google Earth Engine, trained on our team's checks (see [How it works](#how-it-works)).
 
 ## Credits
 
