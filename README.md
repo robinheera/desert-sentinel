@@ -54,7 +54,7 @@ Our team photographed the same kinds of damage in the desert near Al Ain. These 
 | Feature | Where | Status |
 |---|---|---|
 | Satellite change detection (Sentinel-2, brightness + Bare Soil Index), towns, farms and buildings left out | `earth-engine/change_detection.js` | ✅ run on real images |
-| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py`, `data/training.geojson` | ✅ trained on all of the team's checks (81 alerts by 16 Dec), at most 10 pixels from each so big alerts don't outweigh small ones. After the 15 Dec check, all 58 alerts on the map have a type: 18 vehicle tracks, 6 digging, 5 dumped waste, 29 natural sand. **Tested on 29 alerts the team checked only after the AI had labelled them: right on 25 (86%)** |
+| AI classifier: dumped waste / digging / vehicle tracks / moving sand | `pipeline/run_detection.py`, `data/training.geojson` | ✅ trained on all of the team's checks (81 alerts by 16 Dec), at most 10 pixels from each so big alerts don't outweigh small ones. After the 16 Dec check, all 58 alerts on the map have a type: 19 vehicle tracks, 6 digging, 5 dumped waste, 28 natural sand. **Tested on 29 alerts the team checked only after the AI had labelled them: right on 25 (86%)** |
 | One-command automatic pipeline (detect → classify → add new alerts → notify) | `pipeline/run_detection.py` | ✅ second run done (25 new alerts, towns and farm belt left out). Notify is on (first alert sent 10 December). Classify is on: each run gives every alert a type |
 | Weekly automatic check on GitHub, so nobody has to run it | `.github/workflows/weekly-check.yml` | ✅ running: its first run, on 15 Dec, updated the map by itself. It runs every Wednesday (see [Automatic weekly check](#automatic-weekly-check)) |
 | Look-back to 2019 (new change sites per year) | `pipeline/lookback.py` | ✅ run on real images |
@@ -132,7 +132,7 @@ The loop needs no paid service (see [Testable claims](#testable-claims)) and nob
 | Real Al Dhafra testers (with consent, no names) | Done: someone who grew up in Al Dhafra, whose father owns a garage in Madinat Zayed, and a civil engineer working on a project in Al Dhafra. Both sent a test report and turned on alerts. The video shows the site before the changes we made from their feedback | `proof/testers/`, [test video](https://www.youtube.com/watch?v=85sOlbf6y2E) |
 | Live alert from a fresh satellite image, received as a notification | Done: an alert from the 10 December run reached a team phone and opened the map | `proof/alerts/` |
 | Devices signed up for alerts | **11** by 16 December (OneSignal's count), counting our own and our testers' test phones | OneSignal dashboard |
-| Partner letters or emails | To be added | `partnership/` |
+| Partner letters or emails | **Done:** Green Valley Bottled Drinking Water, which delivers in Madinat Zayed and Habshan, signed a letter on 17 December 2026: its drivers will report dumping they see on their routes through the Report damage page, and it will turn on alerts for its areas | [`partnership/Green-Valley-letter.pdf`](partnership/Green-Valley-letter.pdf) |
 
 `data/checks.json` holds the same checks shown live on the website's home page and map.
 
