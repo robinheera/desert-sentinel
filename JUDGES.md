@@ -7,7 +7,7 @@ Desert Sentinel finds new dumping, digging and vehicle damage in Al Dhafra's ope
 | 🌐 Live site (the working MVP) | https://robinheera.github.io/desert-sentinel/ |
 | 🎬 Demo video | https://youtu.be/EZWrs40wKlo |
 | 🎥 Tester video (two testers on their own phones) | https://www.youtube.com/watch?v=85sOlbf6y2E |
-| 🔔 Recording of the first live alert reaching a phone | [`proof/alerts/first-alert.mp4`](proof/alerts/first-alert.mp4) |
+| 🔔 A real alert arriving on a phone and opening the map | [`proof/alerts/`](proof/alerts/README.md) |
 | 📊 Pitch deck | [PDF](pitch/desert-sentinel-pitch.pdf) · [PowerPoint](pitch/desert-sentinel-pitch.pptx) |
 | ⚙️ Weekly automatic runs on GitHub | [Actions: Weekly satellite check](https://github.com/robinheera/desert-sentinel/actions/workflows/weekly-check.yml) |
 
@@ -101,7 +101,7 @@ There is no sample or made-up data anywhere on the site.
 | The team's checks | ✅ **Real**, done in Google Earth's historical imagery, **not on the ground.** All 58 alerts are checked: 31 are real damage |
 | AI types | ✅ **Real model output.** Alerts added by future weekly runs show the AI's check until the team checks them |
 | Weekly automatic check | ✅ **Live.** 3 runs so far, all succeeded. The next one is on Wednesday 23 December |
-| Notifications | ✅ **Live.** The first alert reached a phone on 10 December ([recording](proof/alerts/first-alert.mp4)). 11 devices were signed up on 18 December, including our own and our testers' phones |
+| Notifications | ✅ **Live.** The first alert reached a team phone on 10 December. [This recording](proof/alerts/README.md) shows that real alert, sent again so we could film it. 11 devices were signed up on 18 December, including our own and our testers' phones |
 | Report damage and Cleared now | ✅ **Live.** Reports go to the team's Microsoft Form |
 | Past years | ✅ **Real detections**, 217 sites since 2019, **not yet checked** |
 | Testers | ✅ **Real people:** one grew up in Al Dhafra, the other is a civil engineer working on a project there. Both agreed to take part. Names, phone numbers and faces are left out. See [`proof/testers/`](proof/testers/README.md) |
