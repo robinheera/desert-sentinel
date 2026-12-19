@@ -105,7 +105,7 @@ There is no sample or made-up data anywhere on the site.
 | Report damage and Cleared now | ✅ **Live.** Reports go to the team's Microsoft Form |
 | Past years | ✅ **Real detections**, 217 sites since 2019, **not yet checked** |
 | Testers | ✅ **Real people:** one grew up in Al Dhafra, the other is a civil engineer working on a project there. Both agreed to take part. Names, phone numbers and faces are left out. See [`proof/testers/`](proof/testers/README.md) |
-| Partner | ✅ **Real signed letter** from Green Valley Bottled Drinking Water, 17 December. See [`partnership/`](partnership/README.md). The 3 sign-ups after its owner shared our link are anonymous, so we can't confirm each one is a driver |
+| Partner | ✅ **Real signed letter** from Green Valley Bottled Drinking Water, 17 December, and **a written confirmation from its owner** on 19 December: he shared Desert Sentinel in his drivers' group chat, and thinks 3 or 4 drivers signed up. See [`partnership/`](partnership/README.md#the-owners-confirmation-19-december). Sign-ups are anonymous, so we can't confirm each one is a driver, and no driver has reported dumping yet |
 | Ground photos in [`proof/ground/`](proof/ground/) | ✅ **Real photos** of the same kinds of damage, taken by our team near Al Ain, **outside our watch zones**. They are not alerts on the map |
 
 **Limits:** 10 m pixels find truckload dumps, pits and track networks, not single bags. Some moving sand still gets through. An alert means "go and look", not proof of a violation. More in the [README](README.md#limits).
@@ -120,7 +120,7 @@ There is no sample or made-up data anywhere on the site.
 | Accuracy checks: the plan, the first 49 checks and all checks since | [`proof/alert-check-plan.md`](proof/alert-check-plan.md), [`proof/desert_sentinel_accuracy.csv`](proof/desert_sentinel_accuracy.csv), [`data/checks.json`](data/checks.json) |
 | Detection runs and their log | [`proof/detection-runs.md`](proof/detection-runs.md), [`proof/run_log.txt`](proof/run_log.txt) |
 | Before and after images of 3 sites | [`proof/sites/sites.md`](proof/sites/sites.md) |
-| Partner letter | [`partnership/Green-Valley-letter.pdf`](partnership/Green-Valley-letter.pdf) |
+| Partner letter and the owner's written confirmation | [`partnership/Green-Valley-letter.pdf`](partnership/Green-Valley-letter.pdf), [his message, 19 December](partnership/README.md#the-owners-confirmation-19-december) |
 | Everything in the proof folder | [`proof/README.md`](proof/README.md) |
 
 **AI tools used:** Claude (Anthropic) for planning, research, code drafting, and drafting the README, the pitch deck, the handover guide and this page. Every commit was made by a team member.
