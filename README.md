@@ -4,6 +4,8 @@
 
 Built for the **Tatweer Hackathon, Edition 2, Track 1: Environment**.
 
+⚖️ **For judges:** [JUDGES.md](JUDGES.md): how it works, how to run it, what is new and what is real, on one page
+
 🌐 **Live site:** https://robinheera.github.io/desert-sentinel/
 
 🎬 **Demo video:** https://youtu.be/EZWrs40wKlo
@@ -330,6 +332,7 @@ On iPhone, notifications only work after the app is added to the home screen (iO
 ## Repository structure
 
 ```
+JUDGES.md                          one page for judges: how it works, how to run it, what is new and what is real
 index.html                         website: home, alert map, report, get alerts, how it works, about
 manifest.webmanifest, icons/       lets phones install the website as an app; icons/share.png is the link preview
 OneSignalSDKWorker.js              notifications + offline copy of the app, its alerts and the map library
@@ -372,7 +375,7 @@ pitch/                             pitch deck (PDF and PowerPoint)
 
 ## AI tools used
 
-- **Claude** (Anthropic): planning, research, code drafting, and drafting the pitch deck and the handover guide. Every commit was made by a team member.
+- **Claude** (Anthropic): planning, research, code drafting, and drafting the README, the pitch deck, the handover guide and the judges' guide. Every commit was made by a team member.
 - The site's own AI, which labels each alert, is a random forest classifier in Google Earth Engine, trained on our team's checks (see [How it works](#how-it-works)).
 
 ## Credits
