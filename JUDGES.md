@@ -29,30 +29,7 @@ Desert Sentinel is software only, so there is no hardware to show. The videos ab
 
 ## How it works
 
-<p align="center"><img src="docs/how-it-works.png" width="600" alt="How Desert Sentinel works: every Wednesday GitHub Actions builds before and after Sentinel-2 images in Google Earth Engine, finds sharp changes, leaves out normal change, sorts them with an AI classifier and saves new alerts. The website and web push reach inspectors, landowners, residents and drivers. Their checks and reports go back to the team, and the AI learns from them on the next run."></p>
-
-<details>
-<summary>Diagram source (Mermaid), for editing</summary>
-
-```text
-flowchart TD
-    subgraph W["Every Wednesday, by itself, on GitHub Actions"]
-        EE["Free Sentinel-2 satellite images<br/>last 45 days vs the same days a year earlier<br/>built in Google Earth Engine"] --> CH["Find sharp changes<br/>brightness or Bare Soil Index<br/>patches of 8+ pixels, about 800 m²"]
-        CH --> MASK["Leave out normal change<br/>farms, trees, buildings,<br/>towns and farm belt"]
-        MASK --> AI["AI classifier, a random forest<br/>dumped waste, digging,<br/>vehicle tracks or moving sand"]
-        AI --> SAVE["Save new alerts, drop moving sand<br/>data/alerts.geojson"]
-    end
-    SAVE --> SITE["Website on GitHub Pages<br/>map with before and after"]
-    SAVE --> PUSH["Web push with OneSignal<br/>only for the areas people chose"]
-    SITE --> PEOPLE["Inspectors, landowners,<br/>residents, drivers"]
-    PUSH --> PEOPLE
-    PEOPLE -->|"Report damage, Cleared now"| FORM["Team's Microsoft Form"]
-    PEOPLE -->|"Real damage or False alarm"| CHECKS["Team checks<br/>data/checks.json, data/training.geojson<br/>the AI learns from them on the next run"]
-    FORM --> CHECKS
-    CHECKS -.-> AI
-```
-
-</details>
+![How Desert Sentinel works. Every Wednesday at 06:23 UAE time, GitHub Actions runs five steps by itself: get free Sentinel-2 images, find sharp changes, skip normal change, let the AI sort each change, then publish and alert. New alerts reach inspectors, landowners, residents and delivery drivers, and every check the inspectors make teaches the AI again. It all runs on free plans, at AED 0 a month.](docs/how-it-works.png)
 
 There is no server and no database. Everything the website shows is a static file in this repository, served by GitHub Pages. The only outside services are Google Earth Engine, GitHub Actions and Pages, OneSignal (notifications) and Microsoft Forms (reports), all on free plans.
 
