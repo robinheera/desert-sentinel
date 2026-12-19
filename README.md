@@ -6,7 +6,7 @@ Built for the **Tatweer Hackathon, Edition 2, Track 1: Environment**.
 
 🌐 **Live site:** https://robinheera.github.io/desert-sentinel/
 
-🎬 **Demo video:** PASTE-YOUR-YOUTUBE-LINK-HERE
+🎬 **Demo video:** https://youtu.be/EZWrs40wKlo
 
 🗺️ **Jump straight to the alert map:** https://robinheera.github.io/desert-sentinel/#map
 
@@ -39,7 +39,7 @@ At Milestone 3 on 15 December we had the working site and two outside testers, w
 | 17 Dec | **Local partner.** Green Valley Bottled Drinking Water signed a letter: its drivers, who deliver in Madinat Zayed, will report dumping they see on their routes, and it will turn on alerts | [Partnership](partnership/README.md) |
 | 18 Dec | **Partner in action.** Green Valley's owner told us he sent our alert link to his drivers, and 3 new alert sign-ups came in after that. Sign-ups are anonymous, so we can't confirm each one is a driver | [Partnership](partnership/README.md) |
 | 18 Dec | **Second test round.** We showed both testers the new version, and both now rate its usefulness 4 out of 5, up from 3 | [Second round](proof/testers/README.md#second-round-18-december-after-our-changes) |
-| 16–18 Dec | **More proof, and ready to hand over.** Photos of the same kinds of damage near Al Ain, the real fines for it, who runs it and what it costs, a handover guide, an 8-slide pitch deck and a demo video | [On the ground](#what-it-looks-like-on-the-ground), [Running it for real](#running-it-for-real), [handover guide](docs/HANDOVER.md), [deck](pitch/desert-sentinel-pitch.pdf) |
+| 16–18 Dec | **More proof, and ready to hand over.** Photos of the same kinds of damage near Al Ain, the real fines for it, who runs it and what it costs, a handover guide, an 8-slide pitch deck and a demo video | [On the ground](#what-it-looks-like-on-the-ground), [Running it for real](#running-it-for-real), [handover guide](docs/HANDOVER.md), [deck](pitch/desert-sentinel-pitch.pdf), [demo video](https://youtu.be/EZWrs40wKlo) |
 
 ---
 
