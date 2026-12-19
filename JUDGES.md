@@ -29,7 +29,12 @@ Desert Sentinel is software only, so there is no hardware to show. The videos ab
 
 ## How it works
 
-```mermaid
+<p align="center"><img src="docs/how-it-works.png" width="600" alt="How Desert Sentinel works: every Wednesday GitHub Actions builds before and after Sentinel-2 images in Google Earth Engine, finds sharp changes, leaves out normal change, sorts them with an AI classifier and saves new alerts. The website and web push reach inspectors, landowners, residents and drivers. Their checks and reports go back to the team, and the AI learns from them on the next run."></p>
+
+<details>
+<summary>Diagram source (Mermaid), for editing</summary>
+
+```text
 flowchart TD
     subgraph W["Every Wednesday, by itself, on GitHub Actions"]
         EE["Free Sentinel-2 satellite images<br/>last 45 days vs the same days a year earlier<br/>built in Google Earth Engine"] --> CH["Find sharp changes<br/>brightness or Bare Soil Index<br/>patches of 8+ pixels, about 800 m²"]
@@ -46,6 +51,8 @@ flowchart TD
     FORM --> CHECKS
     CHECKS -.-> AI
 ```
+
+</details>
 
 There is no server and no database. Everything the website shows is a static file in this repository, served by GitHub Pages. The only outside services are Google Earth Engine, GitHub Actions and Pages, OneSignal (notifications) and Microsoft Forms (reports), all on free plans.
 
