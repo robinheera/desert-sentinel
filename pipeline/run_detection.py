@@ -8,7 +8,8 @@ One command does the whole job:
   4. sorts them with the AI classifier trained on your labelled alerts
   5. adds new alerts to data/alerts.geojson (the website reads this file)
   6. gives every alert in that file its type from the AI, so the map shows it
-  7. sends a free app notification for each new alert
+  7. sends a free app notification for each area with new alerts (on GitHub this happens
+     later, once the website shows them: see .github/workflows/weekly-check.yml)
 
 Setup (one time, on a team member's laptop):
   pip install earthengine-api

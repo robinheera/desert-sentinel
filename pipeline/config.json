@@ -243,6 +243,7 @@
   "built_min": 0.5,
   "skip_edge_m": 20,
   "min_confidence_to_alert": 0.3,
+  "max_new_alerts_to_send": 15,
   "crs": "EPSG:32639",
   "scale": 10,
   "lookback": {

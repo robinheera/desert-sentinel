@@ -7,7 +7,11 @@
     WHATSAPP_NUMBER: '',       // team WhatsApp in international format, digits only, e.g. 9715XXXXXXXX
     REPORT_FORM_URL: 'https://forms.cloud.microsoft/r/GMkRuJnsJk',       // the team's report form (any form link works)
     ONESIGNAL_APP_ID: '81b433cb-94d4-4728-a0cc-7136024d6bb4',      // free app notifications: App ID from onesignal.com (see README)
-    ZONES: ['Madinat Zayed outskirts', 'Liwa edge']
+    ZONES: ['Madinat Zayed outskirts', 'Liwa edge'],
+    GOV_LINE: '800555',                 // Abu Dhabi Government Contact Centre: the "Call" button in an alert's box
+    CHECK_DAY: 3,                       // the automatic satellite check runs on Wednesdays (.github/workflows/weekly-check.yml)
+    EXAMPLE: '23.70159,53.64924',       // "Show me an example" on the map opens this alert
+    PATROL_FROM: [23.656, 53.711]       // routes are planned from the middle of Madinat Zayed, or from the visitor's own location
   };
   // ----------------------------------------------------------
 
@@ -21,7 +25,7 @@
 
   function t(key, vars) {
     var s = (T[lang] && T[lang][key]) || T.en[key] || key;
-    if (vars) Object.keys(vars).forEach(function (k) { s = s.replace('{' + k + '}', vars[k]); });
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.replace('{' + k + '}', function () { return vars[k]; }); });
     return s;
   }
   function esc(v) {
@@ -32,8 +36,26 @@
   function num(n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); }
   function zoneName(z) { return (T[lang] && T[lang]['zone.' + z]) || z || ''; }
   function typeKey(p) { return p.class_name || 'unclassified'; }
+  // "2025-09-01 to 2025-11-30", with the word between the dates in the page's language
+  function periodHtml(v) {
+    return String(v || '-').split(' to ').map(function (d) { return '<bdi dir="ltr">' + esc(d) + '</bdi>'; }).join(' ' + esc(t('pop.to')) + ' ');
+  }
   function typeName(k) { return t('type.' + k); }
   function $(id) { return document.getElementById(id); }
+  function isoDay(ms) { return new Date(ms).toISOString().slice(0, 10); }
+  // "2026-12-21" as "21 Dec 2026", "21 Dec" (short) or "Mon 21 Dec" (week), in the page's language
+  function dayName(d, form) {
+    var o = { day: 'numeric', month: 'short', timeZone: 'UTC' };
+    if (form === 'week') o.weekday = 'short'; else if (form !== 'short') o.year = 'numeric';
+    return new Date(d + 'T12:00:00Z').toLocaleDateString(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', o).replace(',', '');
+  }
+  // One of the website's own files. While the copy saved on this device is being replaced a request can get lost,
+  // so one that fails is asked for once more.
+  function getFile(url, opts) {
+    return fetch(url, opts).catch(function () {
+      return new Promise(function (go) { setTimeout(go, 1500); }).then(function () { return fetch(url, opts); });
+    });
+  }
 
   // ---------------- data ----------------
   var features = [];
@@ -49,8 +71,7 @@
   }
   var inspector = readInspector();
   var VERDICT_KEY = 'desertSentinelVerdicts';
-  var verdicts = {};
-  try { verdicts = JSON.parse(localStorage.getItem(VERDICT_KEY) || '{}'); } catch (e) { verdicts = {}; }
+  var verdicts = readStored(VERDICT_KEY, {});
   function saveVerdicts() { try { localStorage.setItem(VERDICT_KEY, JSON.stringify(verdicts)); } catch (e) {} }
   function idOf(p) { return Number(p.lat).toFixed(5) + ',' + Number(p.lon).toFixed(5); }
   function conf(p) { return Math.round((Number(p.confidence) || 0) * 100); }
@@ -59,9 +80,12 @@
   var pastAlerts = [];          // look-back results (data/history.geojson)
   var view = 'latest';          // 'latest' or 'history'
   var LABEL_KEY = 'desertSentinelLabels';
-  var labels = {};              // alert id -> 0 dump, 1 digging, 2 tracks, 3 not damage
-  try { labels = JSON.parse(localStorage.getItem(LABEL_KEY) || '{}'); } catch (e) { labels = {}; }
+  var labels = readStored(LABEL_KEY, {});     // alert id -> 0 dump, 1 digging, 2 tracks, 3 not damage
   function saveLabels() { try { localStorage.setItem(LABEL_KEY, JSON.stringify(labels)); } catch (e) {} }
+  // Works the team thinks are permitted (a power line, a road, a building plot): an extra mark on a Real check
+  var PERMIT_KEY = 'desertSentinelPermits';
+  var permits = readStored(PERMIT_KEY, {});   // alert id -> 1, marked on this device
+  function savePermits() { try { localStorage.setItem(PERMIT_KEY, JSON.stringify(permits)); } catch (e) {} }
   // Checks saved by another tab of this website are read again before each change and when that tab
   // saves, so a save here never wipes them. Without storage, the copy in memory is the only one, so keep it.
   var canStore = (function () {
@@ -70,18 +94,19 @@
   function readStored(key, fallback) {
     try {
       var v = JSON.parse(localStorage.getItem(key) || '{}');
-      return v && typeof v === 'object' ? v : fallback;
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
     } catch (e) { return fallback; }
   }
   function reloadLocalChecks() {
     if (!canStore) return;
     verdicts = readStored(VERDICT_KEY, verdicts);
     labels = readStored(LABEL_KEY, labels);
+    permits = readStored(PERMIT_KEY, permits);
   }
   var CLASS_KEYS = ['dump', 'digging', 'tracks', 'natural sand'];
   // Team checks published in data/checks.json, so everyone sees them. A check made on this
   // device replaces the published one for that alert ('' means "cleared on this device").
-  var pubVerdicts = {}, pubLabels = {};
+  var pubVerdicts = {}, pubLabels = {}, pubPermits = {};
   function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function verdictOf(id) { return hasOwn(verdicts, id) ? (verdicts[id] || '') : (pubVerdicts[id] || ''); }
   function labelOf(id) {
@@ -90,7 +115,7 @@
     return verdictOf(id) === 'false' ? 3 : undefined;
   }
   function setChecks(data) {
-    pubVerdicts = {}; pubLabels = {};
+    pubVerdicts = {}; pubLabels = {}; pubPermits = {};
     var list = data && data.checks && typeof data.checks === 'object' ? data.checks : {};
     Object.keys(list).forEach(function (id) {
       var c = list[id] || {};
@@ -98,6 +123,7 @@
       pubVerdicts[id] = c.verdict;
       var k = CLASS_KEYS.indexOf(c.type);
       if (c.verdict === 'real' && k >= 0 && k <= 2) pubLabels[id] = k;
+      if (c.verdict === 'real' && c.permitted === true) pubPermits[id] = true;
     });
     renderStats();
     if (map) renderAlerts(false);
@@ -110,11 +136,152 @@
     if (v === 'real' && (lab === 0 || lab === 1 || lab === 2)) return CLASS_KEYS[lab];
     return k;
   }
+  // ---- probably permitted works, and "Only places worth a visit" ----
+  function markedPermit(id) {
+    return verdictOf(id) === 'real' && !!(hasOwn(verdicts, id) ? permits[id] : pubPermits[id]);
+  }
+  // Permit maps: areas and lines where work is allowed. data/permitted.geojson is the shared one (empty until an
+  // authority gives us its map). In inspector mode a GeoJSON or KML file can also be loaded: it stays on that device.
+  var permitAreas = [], permitLayer = null;
+  function ringHas(ring, x, y) {
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var a = ring[i], b = ring[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  }
+  function polyHas(rings, x, y) {   // a hole is not inside
+    return !!rings.length && ringHas(rings[0], x, y) && !rings.slice(1).some(function (r) { return ringHas(r, x, y); });
+  }
+  function lineDist(line, x, y) {   // metres from a point to a line
+    var kx = 111320 * Math.cos(y * Math.PI / 180), ky = 110574, best = Infinity;
+    for (var i = 1; i < line.length; i++) {
+      var ax = (line[i - 1][0] - x) * kx, ay = (line[i - 1][1] - y) * ky, dx = (line[i][0] - x) * kx - ax, dy = (line[i][1] - y) * ky - ay;
+      var len2 = dx * dx + dy * dy, s = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+      best = Math.min(best, Math.sqrt(Math.pow(ax + s * dx, 2) + Math.pow(ay + s * dy, 2)));
+    }
+    return best;
+  }
+  function readPermits(data) {
+    var out = [];
+    (data && Array.isArray(data.features) ? data.features : []).forEach(function (f) {
+      var g = f && f.geometry, pr = (f && f.properties) || {};
+      if (!g || !Array.isArray(g.coordinates) || !g.coordinates.length) return;
+      var a = { name: String(pr.name || pr.Name || pr.title || ''), polys: [], lines: [], m: Number(pr.buffer_m) || 60, shape: { type: 'Feature', geometry: g, properties: {} } };
+      if (g.type === 'Polygon') a.polys = [g.coordinates];
+      else if (g.type === 'MultiPolygon') a.polys = g.coordinates;
+      else if (g.type === 'LineString') a.lines = [g.coordinates];
+      else if (g.type === 'MultiLineString') a.lines = g.coordinates;
+      if (a.polys.length || a.lines.length) out.push(a);
+    });
+    return out;
+  }
+  function kmlToGeo(text) {   // the areas and lines of a Google Earth file
+    var doc = new DOMParser().parseFromString(text, 'text/xml'), out = [];
+    function all(el, tag) { return Array.prototype.slice.call(el.getElementsByTagNameNS('*', tag)); }
+    function coords(el) {
+      var c = el && all(el, 'coordinates')[0];
+      return (c ? c.textContent : '').trim().split(/\s+/).map(function (q) { return q.split(',').slice(0, 2).map(Number); })
+        .filter(function (q) { return q.length === 2 && isFinite(q[0]) && isFinite(q[1]); });
+    }
+    all(doc, 'Placemark').forEach(function (pm) {
+      var n = all(pm, 'name')[0], props = { name: n ? n.textContent.trim() : '' };
+      all(pm, 'Polygon').forEach(function (pg) {
+        var rings = [coords(all(pg, 'outerBoundaryIs')[0])].concat(all(pg, 'innerBoundaryIs').map(coords)).filter(function (r) { return r.length > 2; });
+        if (rings.length) out.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: rings } });
+      });
+      all(pm, 'LineString').forEach(function (ls) {
+        var line = coords(ls);
+        if (line.length > 1) out.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: line } });
+      });
+    });
+    return { type: 'FeatureCollection', features: out };
+  }
+  // The permitted area an alert is in, or null
+  function permitArea(p) {
+    var x = Number(p.lon), y = Number(p.lat);
+    for (var i = 0; i < permitAreas.length; i++) {
+      var a = permitAreas[i];
+      if (a.polys.some(function (r) { return polyHas(r, x, y); }) || a.lines.some(function (l) { return lineDist(l, x, y) <= a.m; })) return a;
+    }
+    return null;
+  }
+  function permitted(p) {
+    var id = idOf(p);
+    return verdictOf(id) !== 'false' && (markedPermit(id) || !!permitArea(p));
+  }
+  // What an inspector should look at: not a false alarm, not moving sand, and not probably permitted
+  function worthVisit(p) {
+    var v = verdictOf(idOf(p));
+    return v !== 'false' && !(!v && typeKey(p) === 'natural sand') && !permitted(p);
+  }
+  function visitOnly() { var el = $('visitOnly'); return !!(el && el.checked && view === 'latest'); }
+  function setPermits(data) {
+    permitAreas = readPermits(data);
+    renderStats();
+    if (map) { drawPermits(); renderAlerts(false); }
+  }
+  function drawPermits() {
+    if (!map) return;
+    if (!permitLayer) permitLayer = L.layerGroup().addTo(map);
+    permitLayer.clearLayers();
+    permitAreas.forEach(function (a) {
+      L.geoJSON(a.shape, { interactive: false, style: { color: '#8e24aa', weight: a.lines.length ? 4 : 2, opacity: 0.7, dashArray: '6 5', fillOpacity: 0.08 } }).addTo(permitLayer);
+    });
+  }
+
+  // ---- ground covered by a list of alerts. Some alerts overlap (two checks found the same place), so ground under
+  // more than one outline is counted once: overlapping outlines are measured on a 5 m grid. ----
+  var CELL = 5, KX = 111320 * Math.cos(23.4 * Math.PI / 180), KY = 110574;
+  function outlineOf(f) {
+    var g = f.geometry || {};
+    return g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+  }
+  function boxOf(polys) {
+    var b = [Infinity, Infinity, -Infinity, -Infinity];
+    polys.forEach(function (rings) {
+      (rings[0] || []).forEach(function (c) { b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])]; });
+    });
+    return b;
+  }
+  function cellsOf(f) {
+    if (f._cells) return f._cells;
+    var out = [];
+    outlineOf(f).forEach(function (rings) {
+      var b = boxOf([rings]);
+      for (var i = Math.floor(b[0] * KX / CELL); i <= b[2] * KX / CELL; i++) {
+        for (var j = Math.floor(b[1] * KY / CELL); j <= b[3] * KY / CELL; j++) {
+          if (polyHas(rings, (i + 0.5) * CELL / KX, (j + 0.5) * CELL / KY)) out.push(i + ':' + j);
+        }
+      }
+    });
+    f._cells = out;
+    return out;
+  }
+  function groundArea(list) {
+    var boxes = list.map(function (f) { return boxOf(outlineOf(f)); }), twice = {}, sum = 0, part = 0, all = 0, uniq = 0, seen = {};
+    boxes.forEach(function (a, i) {
+      for (var j = i + 1; j < boxes.length; j++) {
+        var b = boxes[j];
+        if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) twice[i] = twice[j] = true;
+      }
+    });
+    list.forEach(function (f, i) {
+      var m2 = Number(f.properties.area_m2) || 0;
+      if (!twice[i]) { sum += m2; return; }
+      part += m2;
+      cellsOf(f).forEach(function (k) { all++; if (!seen[k]) { seen[k] = true; uniq++; } });
+    });
+    return sum + (all ? part * uniq / all : part);
+  }
+
   // An alert the team hasn't checked that the AI thinks is only moving sand: drawn faint
   function aiSand(p) { return !verdictOf(idOf(p)) && typeKey(p) === 'natural sand'; }
   // "Confirmed", "False alarm", or for an alert the team hasn't checked: "AI check" (or "Not checked yet" without an AI type)
   function statusText(p) {
     var v = verdictOf(idOf(p));
+    if (permitted(p)) return t('f.permit');
     if (v) return t(v === 'real' ? 'f.real' : 'f.false');
     return t(typeKey(p) === 'unclassified' ? 'pop.notChecked' : 'list.ai');
   }
@@ -124,8 +291,10 @@
       : [];
   }
   function currentSet() { return view === 'history' ? pastAlerts : features; }
+  var openFeature = null;       // the alert whose box is open. Past changes can share a spot (and so an id) in different years.
   function findById(id) {
     var list = currentSet();
+    if (openFeature && idOf(openFeature.properties) === id && list.indexOf(openFeature) >= 0) return openFeature;
     for (var i = 0; i < list.length; i++) if (idOf(list[i].properties) === id) return list[i];
     return null;
   }
@@ -144,10 +313,26 @@
     dataLoaded = false;
     renderStats();
     if (map) renderAlerts(false);
-    fetch('data/alerts.geojson')
-      .then(function (r) { return r.ok ? r.json() : null; })     // no file yet (before the first check): nothing to show
-      .catch(function () { loadFailed = true; return null; })   // no signal or a broken file
+    getFile('data/alerts.geojson')
+      .then(function (r) {
+        if (r.ok) return r.json();
+        if (r.status === 404) return null;                       // no file yet (before the first check): nothing to show
+        throw r.status;                                          // the server has a problem
+      })
+      .catch(function () { loadFailed = true; return null; })   // no signal, a server problem or a broken file
       .then(setData);
+  }
+  // An alert's link can be newer than the alerts loaded here: a notification comes a few minutes before the map is
+  // updated, and an app can stay open on a phone for days. So ask for the newest file once before giving up.
+  var askedFor = '';
+  function lookAgain(target) {
+    if (askedFor === target) return false;
+    askedFor = target;
+    fetch('data/alerts.geojson', { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (d) { if (d && cleanFeatures(d).length) { loadFailed = false; setData(d); } else tryFocus(); });
+    return true;
   }
   var yearsCompared = [], histLoaded = false;
   function setHistory(data) {
@@ -217,6 +402,8 @@
     renderAreas();
     renderInstall();
     renderPush();
+    welcome.title = t('brand');
+    welcome.message = t('push.welcome');
     if (!window.L) ['map', 'repMap'].forEach(function (id) { if ($(id).querySelector('.map-fail')) noMapLib(id); });
     if (map) {
       var keepL = leftSel.value, keepR = rightSel.value;
@@ -224,7 +411,9 @@
       fillCompareSelects(keepL, keepR);
       setCompareLayers();
       renderZones();
+      syncRouteSort();
       renderAlerts(false);
+      askPhotoDate();
     }
   }
   langBtn.addEventListener('click', function () {
@@ -287,8 +476,9 @@
   // #inspector-clear: forget the checks saved on this device (after they are published in data/checks.json),
   // so this device shows the published checks again instead of its own copy
   function clearDeviceChecks() {
-    verdicts = {}; labels = {};
-    try { localStorage.removeItem(VERDICT_KEY); localStorage.removeItem(LABEL_KEY); } catch (e) {}
+    verdicts = {}; labels = {}; permits = {};
+    try { [VERDICT_KEY, LABEL_KEY, PERMIT_KEY].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+    renderStats();
   }
   function setInspector(on) {
     inspector = on;
@@ -305,7 +495,7 @@
       showInspector();
       if (e.key !== null) return;
     }
-    if (e.key !== null && e.key !== VERDICT_KEY && e.key !== LABEL_KEY) return;
+    if (e.key !== null && e.key !== VERDICT_KEY && e.key !== LABEL_KEY && e.key !== PERMIT_KEY) return;
     reloadLocalChecks();
     renderStats();
     if (map) renderAlerts(false);
@@ -365,8 +555,7 @@
       $('hNote').textContent = t(!dataLoaded ? 'stats.loading' : loadFailed ? 'stats.loadFail' : lastCheck ? 'stats.noneFound' : 'stats.empty');
       $('hNote').hidden = false;
     } else {
-      var area = 0;
-      features.forEach(function (f) { area += Number(f.properties.area_m2) || 0; });
+      var area = groundArea(features);
       $('hAlerts').textContent = num(features.length);
       $('hArea').textContent = num(area);
       $('hAreaHint').textContent = pitchText(area);
@@ -401,11 +590,11 @@
     return html;
   }
   function newestAlert() {
-    // newest alert that the team has not marked as a false alarm
+    // newest alert that is not a false alarm, not probably permitted and not what the AI calls moving sand
     var best = null, bestDate = '';
     features.forEach(function (f) {
       var p = f.properties;
-      if (verdictOf(idOf(p)) === 'false' || !isFinite(Number(p.lat)) || !isFinite(Number(p.lon))) return;
+      if (verdictOf(idOf(p)) === 'false' || permitted(p) || aiSand(p) || !isFinite(Number(p.lat)) || !isFinite(Number(p.lon))) return;
       var d = alertDate(p);
       if (!best || d > bestDate ||
         (d === bestDate && (Number(p.confidence) || 0) > (Number(best.properties.confidence) || 0))) { best = f; bestDate = d; }
@@ -477,16 +666,23 @@
     features.forEach(function (f) { if (!hit && sameSpot(f.properties, target)) { hit = f; inLatest = true; } });
     if (!hit) pastAlerts.forEach(function (f) { if (!hit && sameSpot(f.properties, target)) hit = f; });
     if (!hit) {
-      if (dataLoaded && histLoaded) { pendingFocus = ''; $('toolsNote').textContent = t('map.notFound'); }
+      if (dataLoaded && histLoaded && !lookAgain(target)) {
+        pendingFocus = askedFor = '';
+        $('toolsNote').textContent = t('map.notFound');
+        try { $('toolsNote').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      }
       return;
     }
-    pendingFocus = '';
+    pendingFocus = askedFor = '';
+    $('toolsNote').textContent = '';
     view = inLatest ? 'latest' : 'history';
     $('fView').value = view;
     // clear the filters, so the alert is on the map
     ['fZone', 'fType', 'fStatus', 'fYear'].forEach(function (id) { $(id).value = ''; });
     $('fConf').value = '0';
     $('fConfVal').textContent = '0';
+    stopRoute();
+    if ($('visitOnly')) $('visitOnly').checked = false;
     fillFilters();
     renderAlerts(false);
     focusAlert(idOf(hit.properties));
@@ -579,6 +775,8 @@
     map.setMaxZoom(yearly ? CMP_MAX_ZOOM : MAX_ZOOM);
     $('cmpHelp').textContent = on ? cmpHelpText() : '';
     $('compareBar').classList.toggle('on', on);
+    map.getContainer().classList.toggle('comparing', on);   // a route steps aside, so the ground stays visible
+    askPhotoDate();
     ['sliderWrap', 'divider', 'labelLeft', 'labelRight'].forEach(function (id) { $(id).style.display = on ? 'block' : 'none'; });
     updateClip();
     runFlicker();
@@ -663,6 +861,14 @@
     base.Satellite.addTo(map);
     L.control.layers(base, null, { position: 'topright' }).addTo(map);
     L.control.scale({ imperial: false }).addTo(map);
+    var dateBox = L.control({ position: 'bottomleft' });
+    dateBox.onAdd = function () { photoEl = L.DomUtil.create('div', 'photo-date'); photoEl.hidden = true; return photoEl; };
+    dateBox.addTo(map);
+    map.on('baselayerchange', function (e) { photoOn = e.layer === base.Satellite; askPhotoDate(); });
+    map.on('moveend zoomend', askPhotoDate);
+    map.createPane('routePane').style.zIndex = 390;   // under the alerts
+    map.createPane('stopPane').style.zIndex = 610;
+    routeLayer = L.layerGroup().addTo(map);
     // phones and tablets: the image credits move under the map, so they never cover the compare slider
     var credit = map.attributionControl && map.attributionControl.getContainer();
     var stacked = window.matchMedia ? window.matchMedia('(max-width: 860px)') : null;
@@ -676,6 +882,7 @@
     if (stacked && stacked.addEventListener) stacked.addEventListener('change', placeCredit);
     else if (stacked && stacked.addListener) stacked.addListener(placeCredit);
     zoneLayer = L.featureGroup().addTo(map);
+    drawPermits();
     renderZones();
     alertLayer = L.featureGroup().addTo(map);
     map.on('move zoom resize viewreset', updateClip);
@@ -691,7 +898,7 @@
     fillFilters();
     renderAlerts(true);
 
-    fetch('data/overlays.json')
+    getFile('data/overlays.json')
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (list) {
         if (!Array.isArray(list) || !list.length) return;
@@ -743,6 +950,8 @@
       if (conf(p) < minC) return false;
       if (status === 'unchecked' && v) return false;
       if ((status === 'real' || status === 'false') && v !== status) return false;
+      if ((status === 'real' && permitted(p)) || (status === 'permit' && !permitted(p))) return false;
+      if (visitOnly() && !worthVisit(p)) return false;
       return true;
     }).sort(function (a, b) {
       var pa = a.properties, pb = b.properties, by = sortBy(), d = 0;
@@ -787,6 +996,7 @@
   });
   function colorFor(p) {
     var v = verdictOf(idOf(p));
+    if (permitted(p)) return '#8e24aa';
     if (v === 'real') return '#2e7d32';
     if (v === 'false') return '#9e9e9e';
     if (typeKey(p) === 'natural sand') return '#3f51b5';   // the AI thinks it is only moving sand: blue, so it still shows on the desert
@@ -809,8 +1019,77 @@
     });
     return pick.Before && pick.After ? pick : null;
   }
-  // The cropped before and after pictures of an alert and the ring around it, or null without zone images
-  function snapParts(p, f) {
+  // ---- The latest picture: the newest clear Sentinel-2 image of an alert's place ----
+  // From Microsoft's free Planetary Computer: no key, and nothing about the visitor is sent, only the place.
+  // If it can't be reached, or no clear image was taken lately, the box keeps its two pictures.
+  var PC_URL = 'https://planetarycomputer.microsoft.com/api/';
+  var LATEST_DAYS = 40, LATEST_WAIT = 15000;
+  var scenes = {};   // alert id -> { state: 'wait', 'ok' or 'none', at, id, day, url, box }
+  function pcJson(path) {
+    return fetch(PC_URL + path, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw r.status; return r.json(); });
+  }
+  function findScene(p) {
+    var lat = Number(p.lat), lon = Number(p.lon), now = Date.now(), errors = 0;
+    var box = [lon - 0.001, lat - 0.001, lon + 0.001, lat + 0.001].map(function (n) { return n.toFixed(4); }).join(',');
+    return pcJson('stac/v1/search?collections=sentinel-2-l2a&bbox=' + box + '&datetime=' + isoDay(now - LATEST_DAYS * 864e5) + '/' + isoDay(now + 864e5) +
+      '&limit=20&fields=id,properties.datetime,properties.eo:cloud_cover,-assets,-links,-geometry').then(function (r) {   // only what is needed: 2 KB instead of 170
+      var list = (r && Array.isArray(r.features) ? r.features : []).filter(function (s) {
+        return s && /^[\w.-]+$/.test(s.id) && s.properties && s.properties.datetime && !(s.properties['eo:cloud_cover'] >= 80);
+      }).sort(function (a, b) { return a.properties.datetime < b.properties.datetime ? 1 : -1; });
+      // newest first: the first one where the satellite saw clear ground at this very place (4: plants, 5: bare ground)
+      return (function next(i) {
+        if (i >= Math.min(list.length, 6)) return null;
+        return pcJson('data/v1/item/point/' + lon.toFixed(5) + ',' + lat.toFixed(5) + '?collection=sentinel-2-l2a&item=' + encodeURIComponent(list[i].id) + '&assets=SCL').then(function (v) {
+          var c = v && v.values && v.values[0];
+          return c === 4 || c === 5 ? { id: list[i].id, day: String(list[i].properties.datetime).slice(0, 10) } : next(i + 1);
+        }, function (e) { if (++errors > 1) throw e; return next(i + 1); });
+      })(0);
+    });
+  }
+  // the picture itself, square, with the same colours as our before and after pictures
+  function sceneUrl(id, b) {
+    return PC_URL + 'data/v1/item/bbox/' + [b.w, b.s, b.e, b.nn].map(function (n) { return n.toFixed(5); }).join(',') +
+      '/480x480.png?collection=sentinel-2-l2a&item=' + encodeURIComponent(id) + '&assets=B04&assets=B03&assets=B02&rescale=1000,4500&nodata=0&resampling=bilinear';
+  }
+  // Looked for when an alert's box opens, once per alert. When it is ready, the open box shows it.
+  function askScene(p, f, box) {
+    var id = idOf(p), had = scenes[id], late = false;
+    if (had && (had.state !== 'none' || Date.now() - had.at < 60000)) return;
+    if (navigator.onLine === false) return;
+    scenes[id] = { state: 'wait', at: Date.now() };
+    function give(s) {
+      scenes[id] = s || { state: 'none', at: Date.now() };
+      if (!late) refreshSnaps(p, f);
+    }
+    // a slow connection: stop waiting. If the picture still comes, the box has it the next time it opens.
+    setTimeout(function () { if (scenes[id].state === 'wait') { give(null); late = true; } }, LATEST_WAIT);
+    findScene(p).then(function (s) {
+      if (!s) { give(null); return; }
+      var img = new Image(), url = sceneUrl(s.id, box);
+      img.onload = function () { give({ state: 'ok', at: Date.now(), id: s.id, day: s.day, url: url, box: box }); };
+      img.onerror = function () { give(null); };
+      img.src = url;
+    }).catch(function () { give(null); });
+  }
+  function refreshSnaps(p, f) {
+    var id = idOf(p), open = openFeature === f ? document.querySelectorAll('.leaflet-popup-content .snaps[data-id="' + id + '"]') : [];
+    // when the alerts were just drawn again, the old box is still fading out, so there can be two for a moment
+    Array.prototype.forEach.call(open, function (old) {
+      var had = document.activeElement === old, box = document.createElement('div');
+      box.innerHTML = snapsHtml(p, f);
+      var now = box.firstChild;
+      old.replaceWith(now);
+      if (had) now.focus();
+      if (sv && sv.opener === old) sv.opener = now;
+    });
+    // the large pictures are open: add this one, without changing what is on show
+    if (sv && sv.id === id && sv.mode) { var m = sv.mode; openSnapView(id, sv.opener); setSvMode(m); }
+  }
+
+  // The cropped before and after pictures of an alert and the ring around it, or null without zone images.
+  // ratio: how high a picture is, compared with its width (3 to 4, or 1 for three small square ones)
+  function snapParts(p, f, ratio) {
+    ratio = ratio || 0.75;
     var pair = zonePair(p);
     if (!pair) return null;
     var B = pair.Before, A = pair.After;
@@ -823,44 +1102,60 @@
     rings.forEach(function (r) {
       r.forEach(function (c) { minX = Math.min(minX, c[0]); maxX = Math.max(maxX, c[0]); minY = Math.min(minY, c[1]); maxY = Math.max(maxY, c[1]); });
     });
-    // a 4:3 piece of ground around the alert: at least 600 m wide, and 2.6 times the alert's size
+    // a piece of ground around the alert: at least 600 m wide, and 2.6 times the alert's size
     var cy = (minY + maxY) / 2, cx = (minX + maxX) / 2;
     var mLat = 111320, mLon = 111320 * Math.cos(cy * Math.PI / 180);
     var wide = Math.max(600, 2.6 * Math.max((maxX - minX) * mLon, (maxY - minY) * mLat * 4 / 3));
-    var dLon = Math.min(wide / mLon, e - w), dLat = Math.min(wide * 0.75 / mLat, n - s);
+    var dLon = Math.min(wide / mLon, e - w), dLat = Math.min(wide * ratio / mLat, n - s);
     var x0 = Math.min(Math.max(cx - dLon / 2, w), e - dLon);     // kept inside the images
     var y1 = Math.max(Math.min(cy + dLat / 2, n), s + dLat);
     function crop(o) {
       var fx = dLon / (o.e - o.w), fy = dLat / (o.nn - o.s);
       var px = fx < 1 ? (x0 - o.w) / (o.e - o.w) / (1 - fx) * 100 : 0;
       var py = fy < 1 ? (o.nn - y1) / (o.nn - o.s) / (1 - fy) * 100 : 0;
-      return "background-image:url('data/" + encodeURI(o.o.file) + "');background-size:" + (100 / fx).toFixed(2) + '% ' + (100 / fy).toFixed(2) +
+      return "background-image:url('" + (o.url || 'data/' + encodeURI(o.o.file)) + "');background-size:" + (100 / fx).toFixed(2) + '% ' + (100 / fy).toFixed(2) +
         '%;background-position:' + px.toFixed(3) + '% ' + py.toFixed(3) + '%';
     }
     function sx(x) { return ((x - x0) / dLon * 100).toFixed(2); }
     function sy(y) { return ((y1 - y) / dLat * 100).toFixed(2); }
     // a ring around the alert shows where to look without covering the pixels that changed
-    // (sizes in hundredths of the picture's width; the picture is 3/4 as high as it is wide)
+    // (sizes in hundredths of the picture's width and height)
     var rx = Math.max(13, (maxX - minX) / dLon * 50 + 5);
-    var ry = Math.max(13, (maxY - minY) / dLat * 37.5 + 5) / 0.75;
+    var ry = Math.max(13, (maxY - minY) / dLat * 50 * ratio + 5) / ratio;
     var shapes = '<ellipse cx="' + sx(cx) + '" cy="' + sy(cy) + '" rx="' + rx.toFixed(2) + '" ry="' + ry.toFixed(2) + '"/>';
     var svg = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + shapes + '</svg>';
-    return {
-      svg: svg,
-      Before: { style: crop(pair.Before), label: t('cmp.shortBefore', { y: pair.Before.n.y }) },
-      After: { style: crop(pair.After), label: t('cmp.shortAfter', { y: pair.After.n.y }) }
+    var sc = scenes[idOf(p)], out = {
+      svg: svg, box: { w: x0, e: x0 + dLon, s: y1 - dLat, nn: y1 },
+      Before: { style: crop(pair.Before), label: t('cmp.shortBefore', { y: pair.Before.n.y }), two: [t('sv.before'), pair.Before.n.y] },
+      After: { style: crop(pair.After), label: t('cmp.shortAfter', { y: pair.After.n.y }), two: [t('sv.after'), pair.After.n.y] }
     };
+    if (sc && sc.state === 'ok') out.Latest = {
+      style: crop({ url: sc.url, w: sc.box.w, e: sc.box.e, s: sc.box.s, nn: sc.box.nn }),
+      label: t('cmp.shortLatest', { d: dayName(sc.day) }), two: [t('sv.latest'), dayName(sc.day, 'short')], day: sc.day
+    };
+    return out;
   }
   function snapPic(sp, side, cls) {
     return '<span class="snap' + (cls || '') + '" data-side="' + side + '" style="' + esc(sp[side].style) + '">' + sp.svg +
       '<span class="snap-label">' + esc(sp[side].label) + '</span></span>';
   }
+  // three small pictures in a row: the words go under each one, so they don't cover the ground
+  function snapCol(sp, side) {
+    var x = sp[side];
+    return '<span class="snap-col" data-side="' + side + '">' +
+      (x ? '<span class="snap" style="' + esc(x.style) + '">' + sp.svg + '</span>' : '<span class="snap wait"><i>' + esc(t('pop.latestWait')) + '</i></span>') +
+      '<b>' + esc(x ? x.two[0] : t('sv.latest')) + '</b> <small>' + esc(x ? x.two[1] : '…') + '</small></span>';
+  }
   function snapsHtml(p, f) {
-    var sp = snapParts(p, f);
+    var sp = snapParts(p, f, 1);
     if (!sp) return '';
+    askScene(p, f, sp.box);
+    var sc = scenes[idOf(p)], three = !!sc && sc.state !== 'none';   // the latest picture is here or on its way
+    if (!three) sp = snapParts(p, f);
     // tapping the pictures opens them larger; "Compare here" compares on the map
-    return '<button class="snaps" type="button" data-act="snapview" data-id="' + idOf(p) + '" aria-label="' + esc(t('pop.snapsAria')) + '">' +
-      snapPic(sp, 'Before') + snapPic(sp, 'After') + '</button>' +
+    var said = three ? ['Before', 'After', 'Latest'].map(function (k) { return sp[k] ? sp[k].two.join(' ') : t('pop.latestWait') + ' ' + t('sv.latest'); }).join(' ') : sp.Before.label + ' ' + sp.After.label;
+    return '<button class="snaps' + (three ? ' three' : '') + '" type="button" data-act="snapview" data-id="' + idOf(p) + '" aria-label="' + esc(said + '. ' + t('pop.snapsAria')) + '">' +
+      (three ? snapCol(sp, 'Before') + ' ' + snapCol(sp, 'After') + ' ' + snapCol(sp, 'Latest') : snapPic(sp, 'Before') + ' ' + snapPic(sp, 'After')) + '</button>' +
       '<div class="snap-note"><span>' + esc(t('pop.snapNote')) + '</span>' +
       '<button class="snap-cmp" type="button" data-act="compare" data-id="' + idOf(p) + '">' + esc(t('pop.compare')) + '</button></div>';
   }
@@ -889,27 +1184,298 @@
     return '<button class="btn quiet sm" type="button" data-act="saw" data-v="' + k + '" data-id="' + id + '">' +
       esc(k === 'none' ? t('pop.seenNone') : k === 'cleared' ? t('pop.seenCleared') : typeName(k)) + '</button>';
   }
+  // ---- Next steps in an alert's box ----
+  // The date of the next automatic check, in UAE time (UTC+4 all year). Nothing is promised if the checks have stopped.
+  function nextCheck() {
+    var now = Date.now() + 4 * 36e5, today = isoDay(now);
+    if (!lastCheck || now - Date.parse(lastCheck) > 15 * 864e5) return '';
+    var add = (CONFIG.CHECK_DAY - new Date(now).getUTCDay() + 7) % 7;
+    if (!add && lastCheck >= today) add = 7;   // today's check is done
+    return isoDay(now + add * 864e5);
+  }
+  function nextHtml(p, id, pics) {
+    var drive = 'https://www.google.com/maps/dir/?api=1&destination=' + Number(p.lat).toFixed(5) + ',' + Number(p.lon).toFixed(5);
+    var check = p.year ? '' : nextCheck();
+    return '<div class="pop-next"><div class="pop-next-top"><b>' + esc(t('next.title')) + '</b>' + (check ? ' <span>' + esc(t('next.check', { d: dayName(check, 'week') })) + '</span>' : '') + '</div>' +
+      '<div class="pop-actions">' +
+      '<a class="btn quiet sm" href="' + drive + '" target="_blank" rel="noopener">' + esc(t('pop.dir')) + '</a>' +
+      // the government's line is for places that still look like damage: not for false alarms, moving sand or permitted works
+      (!p.year && worthVisit(p) ? '<button class="btn quiet sm" type="button" data-act="call" data-id="' + id + '">' + esc(t('next.call', { n: CONFIG.GOV_LINE })) + '</button>' : '') +
+      // with the pictures, "Compare here" sits under them
+      (pics ? '' : '<button class="btn sm" type="button" data-act="compare" data-id="' + id + '">' + esc(t('pop.compare')) + '</button>') +
+      '<button class="btn quiet sm" type="button" data-act="share" data-id="' + id + '">' + esc(t('pop.share')) + '</button>' +
+      '<button class="btn quiet sm" type="button" data-act="report" data-id="' + id + '">' + esc(t('pop.report')) + '</button>' +
+      '</div></div>';
+  }
+  function callWords(p) {
+    var k = shownType(p), near = (T[lang] && T[lang]['near.' + p.zone]) || zoneName(p.zone) || t('globe.pin');
+    return t('next.words', {
+      what: t('next.w.' + (['dump', 'digging', 'tracks'].indexOf(k) >= 0 ? k : 'other')), zone: near,
+      lat: Number(p.lat).toFixed(5), lon: Number(p.lon).toFixed(5)
+    });
+  }
+  // "Call 800555": who answers, when to call, and the words to read out with the place in them
+  function openCallCard(id, opener) {
+    var f = findById(id);
+    if (!f) return;
+    closeSnapView(true);
+    var el = document.createElement('div');
+    el.className = 'snapview';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'svTitle');
+    el.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    el.innerHTML = '<div class="sv-box call-card">' +
+      '<div class="sv-head"><h3 id="svTitle" aria-level="2">' + esc(t('next.call', { n: CONFIG.GOV_LINE })) + '</h3>' +
+      '<button type="button" class="sv-x" data-sv="close" aria-label="' + esc(t('sv.close')) + '">×</button></div>' +
+      '<p>' + esc(t('next.callWho')) + '</p>' +
+      '<p class="call-say">' + esc(t('next.say')) + '</p>' +
+      '<blockquote id="callWords">' + esc(callWords(f.properties)).replace(/\d+\.\d{5}/g, '<bdi dir="ltr">$&</bdi>') + '</blockquote>' +
+      '<div class="sv-actions"><button type="button" class="btn quiet sm" data-sv="copy">' + esc(t('next.copy')) + '</button>' +
+      '<a class="btn sm" href="tel:' + CONFIG.GOV_LINE + '">' + esc(t('next.now')) + '</a></div>' +
+      '</div>';
+    document.body.appendChild(el);
+    sv = { el: el, timer: null, opener: opener || null, id: id };
+    el.querySelector('.sv-x').focus();
+  }
+  function copyCallWords(btn) {
+    var q = $('callWords');
+    function pick() {   // no clipboard: select the words, so they can be copied by hand
+      var r = document.createRange(), s = window.getSelection();
+      r.selectNodeContents(q); s.removeAllRanges(); s.addRange(r);
+    }
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { pick(); return; }
+    navigator.clipboard.writeText(q.textContent).then(function () {
+      btn.textContent = t('pop.copied');
+      setTimeout(function () { btn.textContent = t('next.copy'); }, 2000);
+    }, pick);
+  }
+
+  // ---- The date of the sharp photo on the map ----
+  // Esri's map is put together from photos taken on different days. Its server says which day for any place.
+  var PHOTO_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/';
+  var photoEl = null, photoOn = true, photoTimer = null, photoDays = {};
+  function askPhotoDate() {
+    clearTimeout(photoTimer);
+    photoTimer = setTimeout(showPhotoDate, 400);   // once the map has stopped moving
+  }
+  function showPhotoDate() {
+    if (!map || !photoEl) return;
+    // from zoom 14 on, one photo fills the view. While comparing, other pictures cover it.
+    var z = map.getZoom(), c = map.getCenter(), key = z + '/' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3);
+    var day = photoOn && !toggle.checked && z >= 14 && z <= 18 ? photoDays[key] : '';
+    photoEl.hidden = !day;
+    photoEl.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    if (day) photoEl.textContent = t('map.photoDate', { d: dayName(day) });
+    if (day !== undefined) return;
+    photoDays[key] = '';
+    fetch(PHOTO_URL + (28 - z) + '/query?geometry=' + c.lng.toFixed(5) + ',' + c.lat.toFixed(5) +
+      '&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE2&returnGeometry=false&f=json', { credentials: 'omit' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var ms = d && d.features && d.features[0] && d.features[0].attributes ? Number(d.features[0].attributes.SRC_DATE2) : 0;
+        if (!(ms > Date.UTC(2000, 0, 1) && ms < Date.now() + 864e5)) return;
+        photoDays[key] = isoDay(ms);
+        showPhotoDate();
+      })
+      .catch(function () { delete photoDays[key]; });   // no signal: ask again the next time the map stops here
+  }
+
+  // ---------------- "Plan my route": one round through the places worth a visit ----------------
+  // Alerts close together are one stop. Each area gets its own trip, cut into parts of at most nine stops, because
+  // that is what one Google Maps link takes. The lines on the map show the order; Google Maps finds the roads.
+  var STOP_M = 500, TRIP_MAX = 9;
+  var OUT_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 17 7M9 7h8v8"/></svg>';
+  var routeOn = false, routeLayer = null, trips = [], stopOf = {}, visitWas = false, sortWas = 'conf';
+  function metres(a, b) { return Math.sqrt(Math.pow((a[1] - b[1]) * KX, 2) + Math.pow((a[0] - b[0]) * KY, 2)); }
+  function makeStops(list) {
+    var groups = [];
+    list.forEach(function (f) {
+      var p = f.properties, x = { at: [Number(p.lat), Number(p.lon)], id: idOf(p), zone: p.zone || '', c: Number(p.confidence) || 0 };
+      // an alert that touches several groups joins them into one
+      var near = groups.filter(function (g) { return g[0].zone === x.zone && g.some(function (y) { return metres(x.at, y.at) <= STOP_M; }); });
+      groups = groups.filter(function (g) { return near.indexOf(g) < 0; });
+      groups.push([].concat.apply([x], near));
+    });
+    return groups.map(function (g) {
+      var top = g.reduce(function (a, b) { return b.c > a.c ? b : a; });   // the strongest alert stands for the stop
+      return { at: top.at, id: top.id, zone: top.zone, ids: g.map(function (y) { return y.id; }) };
+    });
+  }
+  // A short round from `from` through all the stops and back: always on to the nearest next stop, then turn pieces of
+  // the round about while that makes it shorter.
+  function orderStops(stops, from) {
+    function length(o) {
+      return o.reduce(function (s, x, i) { return s + metres(i ? o[i - 1].at : from, x.at); }, metres(o[o.length - 1].at, from));
+    }
+    var best = stops, bestLen = Infinity, n = stops.length;
+    var starts = n <= 20 ? stops : stops.slice().sort(function (a, b) { return metres(from, a.at) - metres(from, b.at); }).slice(0, 1);
+    starts.forEach(function (first) {
+      var left = stops.filter(function (x) { return x !== first; }), o = [first];
+      while (left.length) {
+        var here = o[o.length - 1].at;
+        left.sort(function (a, b) { return metres(here, a.at) - metres(here, b.at); });
+        o.push(left.shift());
+      }
+      var now = length(o);
+      for (var again = true; again;) {
+        again = false;
+        for (var i = 0; i < n - 1; i++) {
+          for (var j = i + 1; j < n; j++) {
+            var turned = o.slice(0, i).concat(o.slice(i, j + 1).reverse(), o.slice(j + 1)), l = length(turned);
+            if (l < now - 1) { o = turned; now = l; again = true; }
+          }
+        }
+      }
+      if (now < bestLen) { best = o; bestLen = now; }
+    });
+    // the same round either way: start at the nearer end
+    return metres(from, best[0].at) > metres(from, best[n - 1].at) ? best.slice().reverse() : best;
+  }
+  function tripUrl(stops) {
+    var at = stops.map(function (s) { return s.at[0].toFixed(5) + ',' + s.at[1].toFixed(5); }), q = ['api=1', 'travelmode=driving'];
+    // a phone starts from where it is; on a computer the route starts at the first stop, so it shows at once
+    if (deviceKind() === 'desktop' && at.length > 1) q.push('origin=' + encodeURIComponent(at.shift()));
+    q.push('destination=' + encodeURIComponent(at.pop()));
+    if (at.length) q.push('waypoints=' + encodeURIComponent(at.join('|')));
+    return 'https://www.google.com/maps/dir/?' + q.join('&');
+  }
+  function planRoute(list) {
+    var from = myPos || CONFIG.PATROL_FROM, zones = {}, no = 0;
+    trips = []; stopOf = {};
+    makeStops(list).forEach(function (s) { (zones[s.zone] = zones[s.zone] || []).push(s); });
+    Object.keys(zones).map(function (z) { return orderStops(zones[z], from); })
+      .sort(function (a, b) { return metres(from, a[0].at) - metres(from, b[0].at); })   // the nearest area first
+      .forEach(function (o) {
+        var parts = Math.ceil(o.length / TRIP_MAX);
+        for (var i = 0; i < parts; i++) {
+          var stops = o.slice(Math.round(o.length * i / parts), Math.round(o.length * (i + 1) / parts));
+          stops.forEach(function (s) { s.no = ++no; s.ids.forEach(function (id) { stopOf[id] = s.no; }); });
+          trips.push({
+            zone: stops[0].zone, part: parts > 1 ? i + 1 : 0, stops: stops,
+            km: stops.reduce(function (m, s, k) { return m + (k ? metres(stops[k - 1].at, s.at) : 0); }, 0) / 1000
+          });
+        }
+      });
+  }
+  // the alerts that pass the filters, in the order the list shows them
+  function shownList() {
+    var out = filtered();
+    if (!routeOn) { trips = []; stopOf = {}; return out; }
+    planRoute(out);
+    if (sortBy() === 'route') out.sort(function (a, b) { return stopOf[idOf(a.properties)] - stopOf[idOf(b.properties)]; });
+    return out;
+  }
+  function tripName(tr) {
+    var z = zoneName(tr.zone) || t('globe.pin');
+    return tr.part ? t('route.part', { z: z, n: tr.part }) : z;
+  }
+  function drawRoute() {
+    var bar = $('routeBar');
+    routeLayer.clearLayers();
+    map.getContainer().classList.toggle('has-route', routeOn);
+    bar.hidden = !routeOn;
+    if (!routeOn) { bar.innerHTML = ''; return; }
+    trips.forEach(function (tr) {
+      var line = tr.stops.map(function (s) { return s.at; });
+      if (line.length > 1) {
+        L.polyline(line, { pane: 'routePane', interactive: false, color: '#fff', weight: 7, opacity: 0.8 }).addTo(routeLayer);
+        L.polyline(line, { pane: 'routePane', interactive: false, color: '#0b5f63', weight: 3, dashArray: '2 8' }).addTo(routeLayer);
+      }
+      tr.stops.forEach(function (s) {
+        L.marker(s.at, {
+          pane: 'stopPane', riseOnHover: true, title: t('route.stop', { n: s.no }),
+          icon: L.divIcon({ className: 'stop-pin', html: '<b>' + s.no + '</b>', iconSize: [30, 38], iconAnchor: [15, 38] })
+        }).on('click keypress', function (e) {
+          if (e.type === 'keypress') {   // Enter or Space, like any button
+            if (['Enter', ' '].indexOf(e.originalEvent.key) < 0) return;
+            e.originalEvent.preventDefault();
+          }
+          focusAlert(s.id);
+        }).addTo(routeLayer);
+      });
+    });
+    bar.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    bar.innerHTML = '<div class="rb-head"><b>' + esc(t('route.title')) + '</b><button type="button" class="rb-x" data-rb="off" aria-label="' + esc(t('route.hide')) + '">×</button></div>' +
+      (trips.length ? '<p class="rb-safe">' + esc(t('route.safe')) + '</p>' + trips.map(function (tr, k) {
+        var n = tr.stops.length, name = tripName(tr);
+        return '<div class="rb-trip"><button type="button" class="rb-go" data-rb="zoom" data-v="' + k + '" title="' + esc(t('route.zoom', { z: name })) + '"><b>' + esc(name) + '</b><small>' +
+          esc(t(n === 1 ? 'route.one' : n === 2 ? 'route.two' : 'route.many', { n: n, d: distText(tr.km) })) + '</small></button>' +
+          '<a class="btn sm" href="' + esc(tripUrl(tr.stops)) + '" target="_blank" rel="noopener" title="' + esc(t('route.open')) + '">' + esc(t('pop.gmaps')) + OUT_ICON + '</a></div>';
+      }).join('') : '<p class="rb-safe">' + esc(t('route.none')) + '</p>');
+  }
+  // show one trip, or every trip of the first area, beside or above the bar with the links
+  function fitRoute(k) {
+    var show = trips.filter(function (tr, i) { return k === undefined ? tr.zone === trips[0].zone : i === k; }), pts = [];
+    show.forEach(function (tr) { tr.stops.forEach(function (s) { pts.push(s.at); }); });
+    if (!pts.length) return;
+    if (map._animatingZoom) { map.once('zoomend', function () { fitRoute(k); }); return; }
+    // beside the card or above it, whichever leaves the route more room
+    var size = map.getSize(), w = $('routeBar').offsetWidth, h = $('routeBar').offsetHeight, top = narrowMq && narrowMq.matches ? 46 : 74;
+    var beside = Math.min((size.x - w - 64) / 1.4, size.y - top - 40) > Math.min((size.x - 48) / 1.4, size.y - top - h - 22);
+    map.fitBounds(L.latLngBounds(pts), { maxZoom: 15, paddingTopLeft: [24, top], paddingBottomRight: beside ? [w + 40, 40] : [24, h + 22] });
+  }
+  // the sort menu has "Route order" while a route is on
+  function syncRouteSort() {
+    var sel = $('fSort'), opt = sel.querySelector('option[value=route]');
+    if (routeOn && !opt) {
+      sortWas = sel.value;
+      opt = document.createElement('option');
+      opt.value = 'route';
+      sel.insertBefore(opt, sel.firstChild);
+      sel.value = 'route';
+    } else if (!routeOn && opt) {
+      var now = sel.value;
+      opt.remove();
+      sel.value = now === 'route' ? sortWas : now;
+      opt = null;
+    }
+    if (opt) opt.textContent = t('sort.route');
+  }
+  function stopRoute() {
+    if (!routeOn) return;
+    routeOn = false;
+    $('visitOnly').checked = visitWas;
+    syncRouteSort();
+  }
+  $('planRoute').addEventListener('click', function () {
+    if (!map) return;
+    map.closePopup();
+    if (routeOn) { stopRoute(); renderAlerts(true); return; }
+    routeOn = true;
+    visitWas = $('visitOnly').checked;
+    $('visitOnly').checked = true;
+    syncRouteSort();
+    if (!$('mapGuide').hidden) showGuide(false);
+    if (toggle.checked) { toggle.checked = false; setCompareLayers(); }
+    renderAlerts(true);
+    if (window.innerWidth <= 860) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('routeBar').addEventListener('click', function (e) {
+    var x = e.target.closest ? e.target.closest('[data-rb]') : null;
+    if (!x) return;
+    if (x.getAttribute('data-rb') === 'zoom') { map.closePopup(); fitRoute(Number(x.getAttribute('data-v'))); return; }
+    stopRoute();
+    renderAlerts(true);
+    $('planRoute').focus({ preventScroll: true });
+  });
+
   function popupHtml(p, f) {
-    var id = idOf(p), v = verdictOf(id), lab = labelOf(id);
+    var id = idOf(p), v = verdictOf(id), lab = labelOf(id), allowed = permitted(p), inArea = v === 'false' ? null : permitArea(p);
+    var realText = t(allowed ? 'pop.realPermit' : 'pop.real');
     var earth = 'https://earth.google.com/web/@' + p.lat + ',' + p.lon + ',300a,1500d,35y,0h,0t,0r';
     var gmaps = 'https://www.google.com/maps/@' + p.lat + ',' + p.lon + ',500m/data=!3m1!1e3';
-    var drive = 'https://www.google.com/maps/dir/?api=1&destination=' + Number(p.lat).toFixed(5) + ',' + Number(p.lon).toFixed(5);
     var dir = lang === 'ar' ? 'rtl' : 'ltr', snaps = snapsHtml(p, f);
     return '<div dir="' + dir + '" style="text-align:start">' +
       '<b>' + esc(zoneName(p.zone) || 'Al Dhafra') + '</b> <span class="tag">' + esc(typeName(shownType(p))) + '</span><br>' +
       snaps +
-      esc(t('pop.area')) + ': ' + esc(t('pop.about')) + ' ' + num(p.area_m2) + ' m² · ' + esc(t('pop.conf')) + ': ' + conf(p) + '%<br>' +
-      esc(t('pop.before')) + ': <span dir="ltr">' + esc(p.before_period || '-') + '</span><br>' +
-      esc(t('pop.after')) + ': <span dir="ltr">' + esc(p.after_period || '-') + '</span><br>' +
+      esc(t('pop.area')) + ': ' + esc(t('pop.about')) + ' ' + num(p.area_m2) + ' ' + esc(t('unit.m2')) + ' · ' + esc(t('pop.conf')) + ': ' + conf(p) + '%<br>' +
+      esc(t('pop.before')) + ': ' + periodHtml(p.before_period) + '<br>' +
+      esc(t('pop.after')) + ': ' + periodHtml(p.after_period) + '<br>' +
       '<a href="' + earth + '" target="_blank" rel="noopener">' + esc(t('pop.earth')) + '</a> · ' +
-      '<a href="' + gmaps + '" target="_blank" rel="noopener">' + esc(t('pop.gmaps')) + '</a> · ' +
-      '<a href="' + drive + '" target="_blank" rel="noopener">' + esc(t('pop.dir')) + '</a>' +
-      '<div class="pop-actions">' +
-      // with the pictures, "Compare here" sits under them
-      (snaps ? '' : '<button class="btn sm" type="button" data-act="compare" data-id="' + id + '">' + esc(t('pop.compare')) + '</button>') +
-      '<button class="btn quiet sm" type="button" data-act="share" data-id="' + id + '">' + esc(t('pop.share')) + '</button>' +
-      '<button class="btn quiet sm" type="button" data-act="report" data-id="' + id + '">' + esc(t('pop.report')) + '</button>' +
-      '</div>' +
+      '<a href="' + gmaps + '" target="_blank" rel="noopener">' + esc(t('pop.gmaps')) + '</a>' +
+      (inArea ? '<div class="pop-permit">' + esc(t('pop.permitMap', { n: inArea.name || '-' })) + '</div>' : '') +
+      nextHtml(p, id, snaps) +
       (inspector ? '<div class="pop-team">' + esc(t('pop.team')) +
       '<div class="pop-actions">' +
       '<button class="btn real sm" type="button" data-act="real" data-id="' + id + '">' + esc(t('pop.real')) + '</button>' +
@@ -919,17 +1485,18 @@
       (v === 'real' ? '<div class="pop-what">' + esc(t('pop.what')) + '</div><div class="pop-actions">' +
         [0, 1, 2].map(function (k) {
           return '<button class="btn quiet sm' + (lab === k ? ' on' : '') + '" type="button" data-act="label" data-v="' + k + '" data-id="' + id + '">' + esc(labelName(k)) + '</button>';
-        }).join('') + '</div>' : '') +
-      (v ? esc(t('pop.marked')) + ': ' + esc(v === 'real' ? t('pop.real') : t('pop.false')) +
+        }).join('') + '</div><div class="pop-what">' + esc(t('pop.permitAsk')) + '</div><div class="pop-actions">' +
+        '<button class="btn quiet sm' + (markedPermit(id) ? ' on' : '') + '" type="button" data-act="permit" aria-pressed="' + markedPermit(id) + '" data-id="' + id + '">' + esc(t('pop.permit')) + '</button></div>' : '') +
+      (v ? esc(t('pop.marked')) + ': ' + esc(v === 'real' ? realText : t('pop.false')) +
         (lab !== undefined ? ' · ' + esc(t('pop.label')) + ': ' + esc(labelName(lab)) : '')
         : esc(t('pop.notChecked'))) +
       '</div>'
       : '<div class="pop-team">' + (v
-        ? esc(t('pop.checkedBy')) + ': ' + esc(v === 'real' ? t('pop.real') : t('pop.false')) +
+        ? esc(t('pop.checkedBy')) + ': ' + esc(v === 'real' ? realText : t('pop.false')) +
           (v === 'real' && lab !== undefined && lab !== 3 ? ' · ' + esc(labelName(lab)) : '') +
           aiCheckedHtml(p, v, lab) +
           // real damage can be cleared up later: anyone who has been there since can tell the team
-          (v === 'real' ? '<div class="pop-what">' + esc(t('pop.gone')) + '</div><div class="pop-actions">' + sawBtn('cleared', id) + '</div>' : '')
+          (v === 'real' && !allowed ? '<div class="pop-what">' + esc(t('pop.gone')) + '</div><div class="pop-actions">' + sawBtn('cleared', id) + '</div>' : '')
         : aiCheckHtml(p) +
           // not checked yet: anyone who has been there can tell the team what is there
           '<div class="pop-what">' + esc(t('pop.seen')) + '</div><div class="pop-actions">' +
@@ -939,10 +1506,10 @@
 
   function renderAlerts(fit) {
     if (!map) return;
-    var reopen = openAlertId;   // clearing the layers closes the box, so open it again afterwards
+    var reopen = openAlertId, was = openFeature, again = null;   // clearing the layers closes the box, so open it again afterwards
     alertLayer.clearLayers();
     layerById = {};
-    var list = $('list'), shown = filtered(), set = currentSet();
+    var list = $('list'), shown = shownList(), set = currentSet();
     var ready = view === 'history' ? histLoaded : dataLoaded;
     renderHistBars();
     if (!ready) list.innerHTML = '<div class="empty">' + esc(t('list.loading')) + '</div>';
@@ -963,33 +1530,55 @@
         }
       });
       layer.bindPopup(function () { return popupHtml(p, f); }, opts);
-      layer.on('popupopen', function () { openAlertId = id; popState(id); });
-      layer.on('popupclose', function () { if (openAlertId === id) { openAlertId = null; popState(null); } });
+      layer.on('popupopen', function () { openAlertId = id; openFeature = f; popState(id); });
+      layer.on('popupclose', function () { if (openAlertId === id && openFeature === f) { openAlertId = openFeature = null; popState(null); } });
       layer.addTo(alertLayer);
       layerById[id] = layer;
+      if (f === was) again = layer;
 
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'alert-item ' + (v || (sand ? 'sand' : level(p)));
-      btn.innerHTML = '<b>' + esc(zoneName(p.zone) || 'Al Dhafra') + '</b><span class="tag">' + esc(typeName(shownType(p))) + '</span>' +
-        '<div class="meta">' + (p.year ? esc(p.year) + ' · ' : '') + num(p.area_m2) + ' m² · ' + esc(t('pop.conf')) + ' ' + conf(p) + '%' +
+      btn.className = 'alert-item ' + (permitted(p) ? 'permit' : v || (sand ? 'sand' : level(p)));
+      btn.innerHTML = (stopOf[id] ? '<span class="stop-no" title="' + esc(t('route.stop', { n: stopOf[id] })) + '">' + stopOf[id] + '</span>' : '') +
+        '<b>' + esc(zoneName(p.zone) || 'Al Dhafra') + '</b><span class="tag">' + esc(typeName(shownType(p))) + '</span>' +
+        '<div class="meta">' + (p.year ? esc(p.year) + ' · ' : '') + num(p.area_m2) + ' ' + esc(t('unit.m2')) + ' · ' + esc(t('pop.conf')) + ' ' + conf(p) + '%' +
         ' · ' + esc(statusText(p)) + (near ? ' · <span class="away">' + esc(t('list.away', { d: distText(distKm(p)) })) + '</span>' : '') + '</div>';
-      btn.addEventListener('click', function () { focusAlert(id); });
+      btn.addEventListener('click', function () { focusAlert(id, layer); });
       list.appendChild(btn);
     });
     $('dlList').hidden = !shown.length;
 
-    if (fit && shown.length) map.fitBounds(alertLayer.getBounds(), { maxZoom: 14, padding: [24, 24] });
-    else if (fit && watchZones.length && zoneLayer) map.fitBounds(zoneLayer.getBounds(), { padding: [24, 24] });
-    var area = 0, checked = 0, real = 0;
-    shown.forEach(function (f) { area += Number(f.properties.area_m2) || 0; });
+    // on the way to one alert (a link, a notification, the home page's card) this first view is set in one step
+    var how = { padding: [24, 24] };
+    if (pendingFocus) how.animate = false;
+    drawRoute();
+    if (fit && trips.length) fitRoute();
+    else if (fit && shown.length) { how.maxZoom = 14; map.fitBounds(alertLayer.getBounds(), how); }
+    else if (fit && watchZones.length && zoneLayer) map.fitBounds(zoneLayer.getBounds(), how);
+    var area = groundArea(shown), checked = 0, real = 0;
+    renderVisit();
     set.forEach(function (f) { var v = verdictOf(idOf(f.properties)); if (v) { checked++; if (v === 'real') real++; } });
     $('sShown').textContent = num(shown.length);
     $('sArea').textContent = num(area);
     $('sAreaHint').textContent = shown.length ? pitchText(area) : '';
     $('sChecked').textContent = checked + ' / ' + set.length;
     $('sAcc').textContent = checked ? Math.round(real / checked * 100) + '%' : '–';
-    if (reopen && layerById[reopen]) layerById[reopen].openPopup();
+    if (reopen && (again || layerById[reopen])) (again || layerById[reopen]).openPopup();
+  }
+  // The switch "Only places worth a visit": how many alerts it leaves, and what it hides
+  function renderVisit() {
+    var box = $('visitBox');
+    if (!box) return;
+    var left = 0, allowed = 0, other = 0;
+    features.forEach(function (f) { if (worthVisit(f.properties)) left++; else if (permitted(f.properties)) allowed++; else other++; });
+    box.hidden = view !== 'latest' || !features.length;
+    $('visitCount').textContent = num(left);
+    $('visitNote').textContent = $('visitOnly').checked ? t('visit.hidden', { n: num(allowed + other), p: num(allowed), f: num(other) }) : t('visit.help');
+    $('planRoute').hidden = !left;
+    $('planRoute').setAttribute('aria-pressed', routeOn ? 'true' : 'false');
+    $('planRoute').classList.toggle('quiet', routeOn);
+    $('planRouteText').textContent = t(routeOn ? 'route.hide' : 'route.btn');
+    $('permitKey').hidden = !allowed && !permitAreas.length;
   }
   function renderHistBars() {
     var box = $('histBox');
@@ -1017,8 +1606,8 @@
   function popupOpts() {
     var top = 10, bar = $('compareBar');
     if (!(narrowMq && narrowMq.matches) && bar && bar.offsetHeight) top = bar.offsetTop + bar.offsetHeight + 10;
-    var h = map && map.getSize ? map.getSize().y : 600;
-    return { maxWidth: 300, maxHeight: Math.max(220, h - top - 64), autoPanPaddingTopLeft: [12, top], autoPanPaddingBottomRight: [12, 12] };
+    var size = map && map.getSize ? map.getSize() : { x: 600, y: 600 }, h = size.y;
+    return { maxWidth: Math.max(200, Math.min(300, size.x - 64)), maxHeight: Math.max(220, h - top - 64), autoPanPaddingTopLeft: [12, top], autoPanPaddingBottomRight: [12, 12] };
   }
   function syncPopupOpts() {
     if (!map || !L.setOptions) return;
@@ -1036,6 +1625,18 @@
     if (!on) { try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) {} }
   }
   $('mapGuideOk').addEventListener('click', function () { showGuide(false); });
+  // "Show me an example": a real alert the team has checked. If the chosen one ever leaves the map, the strongest like it.
+  $('mapGuideEx').addEventListener('click', function () {
+    var best = null;
+    features.forEach(function (f) {
+      var p = f.properties;
+      if (verdictOf(idOf(p)) !== 'real' || !worthVisit(p)) return;
+      if (!best || idOf(p) === CONFIG.EXAMPLE || (idOf(best.properties) !== CONFIG.EXAMPLE && conf(p) > conf(best.properties))) best = f;
+    });
+    showGuide(false);
+    pendingFocus = best ? idOf(best.properties) : dataLoaded ? '' : CONFIG.EXAMPLE;
+    tryFocus();
+  });
   $('mapGuideOpen').addEventListener('click', function () {
     if (map) map.closePopup();
     showGuide(true);
@@ -1050,15 +1651,26 @@
     var want = id ? '#map/' + id : '#map';
     if (location.hash !== want) { try { history.replaceState(null, '', want); } catch (e) {} }
   }
+  // Move the map to an alert. Leaflet ignores a new view while a zoom is still running, and a box opened during a
+  // zoom ends up cut off, so wait for a running zoom to finish, and change the zoom in one step.
+  function goTo(bounds, then) {
+    if (map._animatingZoom) { map.once('zoomend', function () { goTo(bounds, then); }); return; }
+    var opts = { maxZoom: 16, padding: [40, 40] };
+    if (Math.min(16, map.getBoundsZoom(bounds, false, L.point(80, 80))) !== map.getZoom()) opts.animate = false;
+    map.fitBounds(bounds, opts);
+    if (then) then();
+  }
   function compareOnMap(id) {
     var cf = findById(id), zp = cf ? zonePair(cf.properties) : null;
     if (cf && Number(cf.properties.year)) setYearCompare(Number(cf.properties.year));
     else if (zp) { leftSel.value = 'ov-' + zp.Before.i; rightSel.value = 'ov-' + zp.After.i; }
     toggle.checked = true;
+    // the pictures to compare stop at zoom 15. Go there in one step: a zoom that is only about to start would undo goTo().
+    if (map.getZoom() > CMP_MAX_ZOOM) map.setZoom(CMP_MAX_ZOOM, { animate: false });
     cmpMode = reduceMotion() ? 'slide' : 'flicker';
     setCompareLayers();
     setCmpMode(cmpMode);
-    if (layerById[id]) map.fitBounds(layerById[id].getBounds(), { maxZoom: 16, padding: [40, 40] });
+    if (layerById[id]) goTo(layerById[id].getBounds());
     map.closePopup();
   }
 
@@ -1075,16 +1687,16 @@
     el.setAttribute('aria-labelledby', 'svTitle');
     el.dir = lang === 'ar' ? 'rtl' : 'ltr';
     el.innerHTML = '<div class="sv-box">' +
-      '<div class="sv-head"><h3 id="svTitle">' + esc(t('sv.title')) + ' · ' + esc(zoneName(p.zone) || 'Al Dhafra') + '</h3>' +
+      '<div class="sv-head"><h3 id="svTitle" aria-level="2">' + esc(t('sv.title')) + ' · ' + esc(zoneName(p.zone) || 'Al Dhafra') + '</h3>' +
       '<button type="button" class="sv-x" data-sv="close" aria-label="' + esc(t('sv.close')) + '">×</button></div>' +
-      '<div class="sv-frame">' + snapPic(sp, 'Before', ' sv-pic') + snapPic(sp, 'After', ' sv-pic') + '</div>' +
+      '<div class="sv-frame">' + snapPic(sp, 'Before', ' sv-pic') + snapPic(sp, 'After', ' sv-pic') + (sp.Latest ? snapPic(sp, 'Latest', ' sv-pic') : '') + '</div>' +
       '<div class="sv-modes" role="group" aria-label="' + esc(t('sv.title')) + '">' +
-      [['flick', 'sv.flick'], ['Before', 'sv.before'], ['After', 'sv.after']].map(function (m) {
+      [['flick', 'sv.flick'], ['Before', 'sv.before'], ['After', 'sv.after']].concat(sp.Latest ? [['Latest', 'sv.latest']] : []).map(function (m) {
         return '<button type="button" class="btn quiet sm" data-sv="mode" data-v="' + m[0] + '" aria-pressed="false">' + esc(t(m[1])) + '</button>';
       }).join('') + '</div>' +
-      '<p class="sv-hint">' + esc(t('sv.hint')) + '</p>' +
-      '<p class="sv-dates">' + esc(t('pop.before')) + ': <span dir="ltr">' + esc(p.before_period || '-') + '</span> · ' +
-      esc(t('pop.after')) + ': <span dir="ltr">' + esc(p.after_period || '-') + '</span></p>' +
+      '<p class="sv-hint" data-latest="' + (sp.Latest ? esc(t('sv.latestHint', { d: dayName(sp.Latest.day) })) : '') + '">' + esc(t('sv.hint')) + '</p>' +
+      '<p class="sv-dates">' + esc(t('pop.before')) + ': ' + periodHtml(p.before_period) + ' · ' +
+      esc(t('pop.after')) + ': ' + periodHtml(p.after_period) + '</p>' +
       '<div class="sv-actions"><button type="button" class="btn sm" data-sv="map">' + esc(t('sv.map')) + '</button></div>' +
       '</div>';
     document.body.appendChild(el);
@@ -1096,6 +1708,9 @@
     if (!sv) return;
     clearInterval(sv.timer);
     sv.timer = null;
+    sv.mode = m;
+    var hint = sv.el.querySelector('.sv-hint');
+    hint.textContent = m === 'Latest' ? hint.getAttribute('data-latest') : t('sv.hint');
     var pics = sv.el.querySelectorAll('.sv-pic');
     sv.el.querySelectorAll('[data-sv=mode]').forEach(function (x) {
       var on = x.getAttribute('data-v') === m;
@@ -1124,6 +1739,7 @@
     var what = x.getAttribute('data-sv');
     if (what === 'close') closeSnapView();
     else if (what === 'mode') setSvMode(x.getAttribute('data-v'));
+    else if (what === 'copy') copyCallWords(x);
     else if (what === 'map') { var id = sv.id; closeSnapView(true); compareOnMap(id); }
   });
   document.addEventListener('keydown', function (e) {
@@ -1131,17 +1747,19 @@
     if (e.key === 'Escape') { e.preventDefault(); closeSnapView(); return; }
     if (e.key !== 'Tab') return;
     // keep the keyboard inside the viewer while it is open
-    var f = sv.el.querySelectorAll('button'), first = f[0], last = f[f.length - 1];
+    var f = sv.el.querySelectorAll('button, a[href]'), first = f[0], last = f[f.length - 1];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
   window.addEventListener('hashchange', function () { closeSnapView(true); });
 
-  function focusAlert(id) {
-    var layer = layerById[id];
+  function focusAlert(id, own) {
+    var layer = own || layerById[id];
     if (!layer) return;
-    map.fitBounds(layer.getBounds(), { maxZoom: 16, padding: [40, 40] });
-    layer.openPopup();
+    goTo(layer.getBounds(), function () {
+      var l = alertLayer.hasLayer(layer) ? layer : layerById[id];   // the list may have been drawn again meanwhile
+      if (l) l.openPopup();
+    });
     if (window.innerWidth <= 860) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
@@ -1151,6 +1769,7 @@
     var id = b.getAttribute('data-id'), act = b.getAttribute('data-act');
     if (act === 'compare') { compareOnMap(id); return; }
     if (act === 'snapview') { openSnapView(id, b); return; }
+    if (act === 'call') { openCallCard(id, b); return; }
     if (act === 'report' || act === 'saw') {
       var parts = id.split(','), af = findById(id);
       pendingPin = [Number(parts[0]), Number(parts[1])];
@@ -1162,12 +1781,27 @@
       return;
     }
     if (act === 'share') { shareAlert(id, b); return; }
-    if (act === 'label' || act === 'real' || act === 'false' || act === 'clear') reloadLocalChecks();
+    if (act === 'label' || act === 'real' || act === 'false' || act === 'clear' || act === 'permit') reloadLocalChecks();
+    if (act === 'permit') {
+      if (verdictOf(id) !== 'real') return;
+      var was = markedPermit(id);
+      if (!hasOwn(verdicts, id)) {   // a published check becomes this device's
+        verdicts[id] = 'real';
+        if (pubLabels[id] !== undefined) labels[id] = pubLabels[id];
+      }
+      if (was) delete permits[id]; else permits[id] = 1;
+      saveVerdicts(); saveLabels(); savePermits();
+      renderAlerts(false);   // the box stays open and shows the change
+      renderStats();
+      return;
+    }
     if (act === 'label') {
+      if (!hasOwn(verdicts, id) && pubPermits[id]) permits[id] = 1;
       if (!hasOwn(verdicts, id)) verdicts[id] = verdictOf(id) || 'real';   // a published check becomes this device's
       labels[id] = Number(b.getAttribute('data-v'));
       saveVerdicts();
       saveLabels();
+      savePermits();
       map.closePopup();
       renderAlerts(false);
       renderStats();
@@ -1176,15 +1810,19 @@
     if (act !== 'real' && act !== 'false' && act !== 'clear') return;
     if (act === 'clear') {
       delete labels[id];
+      delete permits[id];
       if (pubVerdicts[id]) verdicts[id] = ''; else delete verdicts[id];   // '' hides the published check on this device
     } else {
       if (act === 'real' && !hasOwn(verdicts, id) && pubLabels[id] !== undefined) labels[id] = pubLabels[id];
+      if (act === 'real' && !hasOwn(verdicts, id) && pubPermits[id]) permits[id] = 1;
       verdicts[id] = act;
+      if (act === 'false') delete permits[id];
       if (act === 'false') labels[id] = 3;
       else if (labels[id] === 3) delete labels[id];
     }
     saveVerdicts();
     saveLabels();
+    savePermits();
     map.closePopup();
     renderAlerts(false);
     renderStats();
@@ -1226,13 +1864,36 @@
   ['fZone', 'fType', 'fStatus', 'fYear'].forEach(function (id) { $(id).addEventListener('change', function () { renderAlerts(true); }); });
   $('fView').addEventListener('change', function () {
     view = this.value === 'history' ? 'history' : 'latest';
+    stopRoute();
     if (map) { map.closePopup(); fillFilters(); renderAlerts(true); }
+  });
+  if ($('visitOnly')) $('visitOnly').addEventListener('change', function () {
+    if (map) map.closePopup();
+    if (!this.checked) { visitWas = false; stopRoute(); }   // a route goes through the places worth a visit only
+    renderAlerts(true);
+  });
+  // A permit map from an authority: areas or lines in a GeoJSON or KML file, kept on this device only
+  if ($('permitInput')) $('permitInput').addEventListener('change', function (e) {
+    var file = e.target.files[0], input = this;
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result), data = null;
+      try { data = /^\s*</.test(text) ? kmlToGeo(text) : JSON.parse(text); } catch (err) { data = null; }
+      input.value = '';
+      if (!readPermits(data).length) { $('toolsNote').textContent = t('tools.permitFail'); return; }
+      setPermits(data);
+      var inside = features.filter(function (f) { return permitArea(f.properties); }).length;
+      $('toolsNote').textContent = t('tools.permitDone', { n: num(permitAreas.length), m: num(inside) });
+    };
+    reader.readAsText(file);
   });
   $('fConf').addEventListener('input', function () { $('fConfVal').textContent = this.value; renderAlerts(false); });
   $('fileInput').addEventListener('change', function (e) {
     var file = e.target.files[0];
     if (!file) return;
     var reader = new FileReader();
+    e.target.value = '';   // so the same file can be chosen again
     reader.onload = function () { try { loadFailed = false; setData(JSON.parse(reader.result)); } catch (err) { $('list').innerHTML = '<div class="empty">' + esc(t('tools.loadFail')) + '</div>'; } };
     reader.readAsText(file);
   });
@@ -1245,7 +1906,7 @@
   $('dlList').addEventListener('click', function () {
     var base = location.href.split('#')[0];
     var rows = [['csv.zone', 'csv.type', 'csv.status', 'csv.area', 'csv.conf', 'csv.seen', 'csv.lat', 'csv.lon', 'csv.maps', 'csv.link'].map(function (k) { return t(k); })];
-    filtered().forEach(function (f) {
+    shownList().forEach(function (f) {
       var p = f.properties, lat = Number(p.lat).toFixed(5), lon = Number(p.lon).toFixed(5);
       rows.push([zoneName(p.zone) || 'Al Dhafra', typeName(shownType(p)), statusText(p), Math.round(Number(p.area_m2) || 0), conf(p),
         p.year || alertDate(p), lat, lon, 'https://www.google.com/maps?q=' + lat + ',' + lon, base + '#map/' + idOf(p)]);
@@ -1257,12 +1918,12 @@
   $('list').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-retry]')) loadAlerts(); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-reload]')) location.reload(); });
   $('downloadCsv').addEventListener('click', function () {
-    var rows = [['set', 'year', 'zone', 'ai_type', 'verdict', 'team_type', 'area_m2', 'confidence', 'lat', 'lon', 'before_period', 'after_period']];
+    var rows = [['set', 'year', 'zone', 'ai_type', 'verdict', 'team_type', 'area_m2', 'confidence', 'lat', 'lon', 'before_period', 'after_period', 'probably_permitted']];
     [['latest', features], ['past', pastAlerts]].forEach(function (pair) {
       pair[1].forEach(function (f) {
         var p = f.properties, id = idOf(p), k = labelOf(id);
         rows.push([pair[0], p.year || '', p.zone, typeKey(p), verdictOf(id) || 'not checked', k === undefined ? '' : CLASS_KEYS[k],
-          p.area_m2, p.confidence, p.lat, p.lon, p.before_period, p.after_period]);
+          p.area_m2, p.confidence, p.lat, p.lon, p.before_period, p.after_period, permitted(p) ? 'yes' : '']);
       });
     });
     var csv = rows.map(function (r) { return r.map(function (v) { return '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
@@ -1293,6 +1954,7 @@
       if (v !== 'real' && v !== 'false') return;
       var c = { verdict: v }, k = labelOf(id);
       if (v === 'real' && k !== undefined && k !== 3) c.type = CLASS_KEYS[k];
+      if (markedPermit(id)) c.permitted = true;
       out[id] = c;
       n++;
     });
@@ -1314,6 +1976,7 @@
       L.tileLayer(ESRI_URL, { maxZoom: MAX_ZOOM, maxNativeZoom: MAX_ZOOM, attribution: ESRI_ATTR }).addTo(repMap);
       repMap.on('click', function (e) { setPin(e.latlng.lat, e.latlng.lng, false); });
     }
+    if (pendingAbout && !$('repReady').hidden) newReport();   // the last report is finished, so this is a new one
     if (pendingPin) { setPin(pendingPin[0], pendingPin[1], true); pendingPin = null; }
     if (pendingAbout) { setAbout(pendingAbout); pendingAbout = null; }
   }
@@ -1418,7 +2081,8 @@
     r.selectNodeContents($('repText'));
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
   }
-  $('againBtn').addEventListener('click', function () {
+  $('againBtn').addEventListener('click', newReport);
+  function newReport() {
     $('repForm').reset();
     setAbout(null);
     pinLatLng = null;
@@ -1426,9 +2090,10 @@
     renderPinInfo();
     $('repReady').hidden = true;
     $('repForm').hidden = false;
+    $('repErr').textContent = '';
     var d = new Date();
     $('repDate').value = $('repDate').max = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  });
+  }
 
   // ---------------- get alerts: install the app ----------------
   var installEvent = null;
@@ -1505,7 +2170,10 @@
     return Object.keys(zones);
   }
   function savedAreas() {
-    try { return JSON.parse(localStorage.getItem(AREA_KEY) || '[]'); } catch (e) { return []; }
+    try {
+      var v = JSON.parse(localStorage.getItem(AREA_KEY) || '[]');
+      return Array.isArray(v) ? v.map(String) : [];
+    } catch (e) { return []; }
   }
   function renderAreas() {
     var box = $('areaChoices'), chosen = {};
@@ -1577,7 +2245,7 @@
       $('installHow').hidden = false;
       return;
     }
-    if (!OS) { err.textContent = t(osFailed ? 'al.loadFail' : 'al.loading'); return; }
+    if (!OS) { err.textContent = t(osFailed ? 'al.loadFail' : canPush() ? 'al.loading' : 'al.unsupported'); return; }
     if (!OS.Notifications.isPushSupported()) { err.textContent = t('al.unsupported'); return; }
     var perm = permNow(), btn = this, st = $('pushStatus');
     if (perm === 'denied') { renderPush(); return; }   // the status line says how to unblock it
@@ -1604,6 +2272,7 @@
       renderPush();
     });
   });
+  function canPush() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
   // the browser's own answer: 'granted', 'denied' or 'default' (not asked yet, or the question was closed)
   function permNow() {
     if (window.Notification && Notification.permission) return Notification.permission;
@@ -1624,19 +2293,39 @@
     if (OS) Promise.resolve(OS.User.PushSubscription.optOut()).then(renderPush, renderPush);
   });
 
+  // The message a phone gets when its alerts are turned on. applyLang() keeps it in the page's language.
+  var welcome = { title: '', message: '' };
   // The website folder (works for user.github.io/desert-sentinel/ and for a root site).
   var BASE = location.pathname.replace(/[^/]*$/, '');
+  // Keep a copy of the app on the device, so it opens with a weak signal or none. OneSignal installs this same file,
+  // but only once notifications are allowed, so everyone else gets it from here. One that is already there is left alone.
+  // It gets the same address OneSignal would use (with OneSignal's version number), so OneSignal finds its own worker
+  // there and doesn't swap it on the next visit.
+  function keepCopy() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.getRegistration(BASE).then(function (r) {
+      if (r) return r;
+      var el = document.querySelector('script[src*="OneSignalSDK.page"][src*="?v="]'), v = el && /[?&]v=(\w+)/.exec(el.src);
+      return navigator.serviceWorker.register('OneSignalSDKWorker.js' + (v ? '?appId=' + CONFIG.ONESIGNAL_APP_ID + '&sdkVersion=' + v[1] : ''), { scope: BASE });
+    }).catch(function () {});
+  }
   if (CONFIG.ONESIGNAL_APP_ID) {
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(function (OneSignal) {
       return OneSignal.init({
         appId: CONFIG.ONESIGNAL_APP_ID,
         serviceWorkerPath: BASE.replace(/^\//, '') + 'OneSignalSDK' + 'Worker.js',
-        serviceWorkerParam: { scope: BASE }
+        serviceWorkerParam: { scope: BASE },
+        welcomeNotification: welcome
       }).then(function () {
         OS = OneSignal;
         OS.User.PushSubscription.addEventListener('change', renderPush);
         renderPush();
+        keepCopy();
+      }, function () {
+        osFailed = true;   // the alert service refused to start: say so instead of "loading"
+        renderPush();
+        keepCopy();
       });
     });
     var sdk = document.createElement('script');
@@ -1645,28 +2334,33 @@
     sdk.onerror = function () {
       osFailed = true;
       renderPush();
-      // still keep a copy of the website, so it opens with a weak signal
-      if ('serviceWorker' in navigator) navigator.serviceWorker.register('OneSignalSDKWorker.js', { scope: BASE }).catch(function () {});
+      keepCopy();
     };
     document.head.appendChild(sdk);
-  } else if ('serviceWorker' in navigator) {
-    // No notifications yet, but still register the worker so the app can be installed and opens offline.
-    navigator.serviceWorker.register('OneSignalSDKWorker.js', { scope: BASE }).catch(function () {});
+  } else {
+    keepCopy();   // no notifications yet, but the app can still be installed and opens offline
   }
+  // On browsers without notifications (Safari on iPhone before the app is on the home screen, the small browsers inside
+  // other apps) OneSignal never starts and reports nothing, so don't wait for it.
+  setTimeout(keepCopy, 7000);
 
   // ---------------- start ----------------
   initGlobe();
   applyLang();
   route();
-  fetch('pipeline/config.json')
+  getFile('pipeline/config.json')
     .then(function (r) { return r.ok ? r.json() : null; })
     .catch(function () { return null; })
     .then(setZones);
-  fetch('data/checks.json')
+  getFile('data/checks.json')
     .then(function (r) { return r.ok ? r.json() : null; })
     .catch(function () { return null; })
     .then(setChecks);
-  fetch('data/history.geojson')
+  getFile('data/permitted.geojson')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; })
+    .then(setPermits);
+  getFile('data/history.geojson')
     .then(function (r) { return r.ok ? r.json() : null; })
     .catch(function () { return null; })
     .then(setHistory);

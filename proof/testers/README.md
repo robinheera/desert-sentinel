@@ -1,6 +1,6 @@
 # Testers: Milestone 3
 
-Two people who are not on our team tested Desert Sentinel on their own phones. They looked at alerts on the map, sent a test report through our form and turned on alerts.
+Two people who are not on our team tested Desert Sentinel on their own phones. They looked at alerts on the map, sent a test report through our form and turned on alerts. Tester 2, the civil engineer, tried it while on a video call with us.
 
 Both agreed that we can use their answers and screen recordings in this project without their names, so names, phone numbers and faces are left out. **Test video:** [watch it on YouTube](https://www.youtube.com/watch?v=85sOlbf6y2E). It shows the site as they tested it, before the changes we made from their feedback (see [What we learned](#what-we-learned)).
 

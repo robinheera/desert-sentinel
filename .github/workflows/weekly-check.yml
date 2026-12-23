@@ -1,7 +1,7 @@
 # Desert Sentinel: the weekly satellite check, run by GitHub so the map keeps updating on its own,
 # also after the hackathon. It runs the same command as on a laptop (python pipeline/run_detection.py):
-# the AI learns again from the team's checks, new alerts go on the map and notifications go out.
-# Then it saves the new alerts here, which updates the website.
+# the AI learns again from the team's checks and new alerts go on the map. It saves the new alerts here, which updates
+# the website, and once the website shows them it sends the notifications: one per area.
 # One-time setup (a Google Cloud key and two GitHub secrets): README, "Automatic weekly check".
 
 name: Weekly satellite check
@@ -15,6 +15,10 @@ on:
         description: 'Send app notifications for new alerts'
         type: boolean
         default: true
+      held:
+        description: 'Send the messages that were held back (first check those alerts on the map)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write              # save the new alerts in the repository
@@ -51,16 +55,7 @@ jobs:
       - name: Run the satellite check
         env:
           EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
-          ONESIGNAL_API_KEY: ${{ secrets.ONESIGNAL_API_KEY }}
-          NOTIFY: ${{ github.event_name == 'schedule' || inputs.notify }}
-        run: |
-          # the OneSignal App ID is public: it is the one already in assets/app.js
-          export ONESIGNAL_APP_ID="$(python -c "import re; print(re.search(r\"ONESIGNAL_APP_ID: '([^']*)'\", open('assets/app.js', encoding='utf-8').read()).group(1))")"
-          if [ "$NOTIFY" = "true" ]; then
-            python pipeline/run_detection.py
-          else
-            python pipeline/run_detection.py --no-alerts
-          fi
+        run: python pipeline/run_detection.py --no-alerts   # the messages are sent below, once the website is updated
 
       - name: Save the new alerts
         env:
@@ -70,7 +65,7 @@ jobs:
           # saved under a team member's name when COMMIT_NAME and COMMIT_EMAIL are set (Settings > Secrets and variables > Actions > Variables)
           git config user.name "${COMMIT_NAME:-github-actions[bot]}"
           git config user.email "${COMMIT_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
-          git add data/alerts.geojson notify/sent_alerts.json
+          git add data/alerts.geojson
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0
@@ -89,3 +84,26 @@ jobs:
           else
             echo "::warning::Could not ask GitHub Pages to publish. Open Settings > Pages to check the site."
           fi
+
+      - name: Send the notifications
+        env:
+          ONESIGNAL_API_KEY: ${{ secrets.ONESIGNAL_API_KEY }}
+          NOTIFY: ${{ github.event_name == 'schedule' || inputs.notify }}
+          HELD: ${{ inputs.held }}
+        run: |
+          # the OneSignal App ID is public: it is the one already in assets/app.js
+          export ONESIGNAL_APP_ID="$(python -c "import re; print(re.search(r\"ONESIGNAL_APP_ID: '([^']*)'\", open('assets/app.js', encoding='utf-8').read()).group(1))")"
+          if [ "$HELD" = "true" ]; then python notify/send_alerts.py --held; fi
+          if [ "$NOTIFY" = "true" ]; then python notify/send_alerts.py --wait; fi
+
+      - name: Remember which notifications were sent
+        if: ${{ !cancelled() }}      # also when the step above stopped halfway
+        run: |
+          git add notify/*.json
+          if git diff --cached --quiet; then
+            echo "No new notifications."
+            exit 0
+          fi
+          git commit -m "Notifications sent (automatic) $(date -u +%Y-%m-%d)"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

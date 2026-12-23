@@ -8,17 +8,23 @@ try {
   // OneSignal not reachable: the app still works, just without notifications.
 }
 
-var CACHE = 'desert-sentinel-v5';
-var FILES = ['./', 'index.html', 'assets/style.css', 'assets/app.js', 'assets/i18n.js', 'assets/globe.js',
+var CACHE = 'desert-sentinel-v7';
+// the ?v= number is the same as in index.html
+var FILES = ['./', 'index.html', 'assets/style.css?v=24', 'assets/app.js?v=24', 'assets/i18n.js?v=24', 'assets/globe.js?v=24',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'data/alerts.geojson', 'data/checks.json', 'data/overlays.json', 'pipeline/config.json'];
+var WAIT = 3000;       // milliseconds to wait for a weak signal before using the saved copy
+var weakUntil = 0;     // until when the signal counts as weak
 // files from other sites that the pages use: the map library (a fixed version) and the fonts
 var OTHER_SITES = ['https://unpkg.com/leaflet@1.9.4/', 'https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
 
 self.addEventListener('install', function (event) {
   // one file that can't be fetched doesn't stop the others from being saved
   event.waitUntil(caches.open(CACHE).then(function (c) {
-    return Promise.all(FILES.map(function (f) { return c.add(f).catch(function () {}); }));
+    // straight from the server, so the saved files belong together. Files this version has already saved stay.
+    return Promise.all(FILES.map(function (f) {
+      return c.match(f).then(function (hit) { return hit || c.add(new Request(f, { cache: 'reload' })); }).catch(function () {});
+    }));
   }));
   self.skipWaiting();
 });
@@ -48,14 +54,26 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // The website's own files: network first, so updates show at once; the saved copy when offline.
+  // The website's own files: from the internet, so updates show at once, and the saved copy when there is no signal.
+  // With a weak signal, wait at most 3 seconds for the first file, then use the saved copy for everything in the
+  // next half minute. The newer files still finish loading in the background, for the next time.
   if (new URL(url).origin !== self.location.origin) return;
-  event.respondWith(
-    fetch(req).then(function (res) {
-      if (res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
-      return res;
-    }).catch(function () {
-      return caches.match(req).then(function (hit) { return hit || caches.match('index.html'); });
-    })
-  );
+  var fromNet = fetch(req).then(function (res) {
+    if (res.status === 200) { var copy = res.clone(); caches.open(CACHE).then(function (c) { return c.put(req, copy); }).catch(function () {}); }
+    return res;
+  });
+  event.waitUntil(fromNet.catch(function () {}));
+  event.respondWith(caches.match(req).then(function (hit) {
+    if (!hit && req.mode === 'navigate') return caches.match('index.html');
+    return hit;
+  }).then(function (saved) {
+    if (!saved) return fromNet;
+    return new Promise(function (resolve) {
+      // a file the app asks for fresh (an alert that isn't here yet) is worth a longer wait
+      var wait = req.mode !== 'navigate' && req.cache === 'no-cache' ? 12000 : Date.now() < weakUntil ? 0 : WAIT;
+      var timer = setTimeout(function () { weakUntil = Date.now() + 30000; resolve(saved); }, wait);
+      fromNet.then(function (res) { clearTimeout(timer); resolve(res.status >= 500 ? saved : res); },
+        function () { clearTimeout(timer); resolve(saved); });
+    });
+  }));
 });
