@@ -1,6 +1,6 @@
 # Detection runs
 
-All runs were on 9 and 10 December 2026, using Sentinel-2 images (Copernicus) in Google Earth Engine.
+The runs of 9 and 10 December 2026, and the weekly check of 23 December. All of them use Sentinel-2 images (Copernicus) in Google Earth Engine.
 
 ## Run 1: Earth Engine script
 - Before: January to March 2024. After: September to November 2026.
@@ -46,6 +46,12 @@ All runs were on 9 and 10 December 2026, using Sentinel-2 images (Copernicus) in
 - Result: 45 change patches. 25 were new places and were added; the other 20 were already on the map.
 - The map now has 58 latest alerts.
 - Full output: run_log.txt, section 4
+
+## Weekly check on GitHub Actions: latest alerts (23 December)
+- Before: 8 November to 23 December 2025. After: 8 November to 23 December 2026.
+- Result: 5 new alerts were added, all near Madinat Zayed. The map now has 63 latest alerts.
+- The team checked all 5 on 24 December: 4 are real damage, on or next to a track and a digging site that were already on the map, and 1 is a false alarm (data/checks.json).
+- Full output: the public log on GitHub, Actions, Weekly satellite check
 
 ## Three clear sites
 - Before and after images of three sites are in sites/, with notes in sites/sites.md.

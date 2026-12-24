@@ -1,30 +1,19 @@
-/* Desert Sentinel home globe.
-   A turning globe of dots that shows where the satellite watch happens, with a satellite passing over.
-   Land: Natural Earth 1:110m (public domain) from the world-atlas package. It is loaded once,
-   turned into a small dot map and kept on this device, so later visits need no download.
-   This file only draws. app.js fills the cards around the globe with real data. */
+/* Desert Sentinel's Earth: a turning globe of dots that shows where the satellite watch happens, with a satellite
+   passing over. It opens the home page (hero.js then drops down to the desert) and heads "How it works".
+   This file only draws. */
 (function () {
   'use strict';
 
   var RAD = Math.PI / 180, TAU = Math.PI * 2;
-  var LAND_URLS = [
-    'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json',
-    'https://unpkg.com/world-atlas@2.0.2/land-110m.json'
-  ];
   var STEP = 1.6;                        // degrees between dots
-  var CACHE_KEY = 'ds-globe-land-v1';
-  var FADE = 900;                        // ms for the land to fade in
   var ORBIT_K = 1.24;                    // orbit radius, globe = 1 (higher than real, so it shows)
-  var ORBIT_MS = 16000;                  // one orbit on screen
-  var PASS_AT = 5000;                    // first pass over the watch area, ms after start
   var BEAM = 0.45;                       // the camera beam shows within this angle (radians) of the pass
   var VIEW_LON = -24, VIEW_LAT = 5;      // view centre: south-west of the target, so the orbit shows as a ring
-  var LAND = '#e7c08a', HOME = '#fff0d2', PIN = '#ff6b4a';
+  var LAND = '#e7c08a', HOME = '#fff0d2', PIN = '#ff3fb0';
 
-  // Known places that must come out right, or the land is not shown at all:
-  // [lon, lat, 1 = land / 0 = sea]
-  var CHECKS = [[10, 25, 1], [-60, -5, 1], [100, 62, 1], [-100, 40, 1], [134, -25, 1], [45, -80, 1], [0, -89, 1],
-    [-30, 0, 0], [-150, -40, 0], [80, -20, 0], [-40, 45, 0], [170, 30, 0], [-160, 85, 0]];
+  // Which dots are land, one bit for each dot of the grid below, from the south pole up.
+  // Worked out once from Natural Earth's 1:110m land outlines (public domain, world-atlas package).
+  var DOTS = 16258, LAND_BITS = '////3///8/f/H//w/z/wj/7/f/A/9P//P+D/wP///wfw/AD///8/AEAxwP///38AAMEA/P/7/z8AAIABAOff//8BAACAAAAAP/7/AQAAABAAAAAG4LkAAAAAgAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAAAAAAAAAADgAQAAAAAAAAAAAAAAwAAAAAAAAHgAAAAAAAAAAAAAAACAAQAAAAAA4AMAAAAAAAAAAAAAAARAAAAAAAAA8AAAAAAAAAAAAAAAAAiAAAAAAAAAwA8AAAAAAAAAAAAAAAAAwAAAAAAAAMAfAAAAAAAAAAAAAAAABQADAAAAAAAA/gEAAAAAAAAAAAAAAPABAAAAAAAAAIB/AAAAAAAAAAAAAAAA8AMgAAAAAAAAAPwPAAAAAB4AAAAAAPDBfwAAAAAAAAAAAP8DAAAAAD8AAAAAAPD3fwAAAAAAAAAAAP4PAAAAAP4AAAAAAMD//wMAAAAAAAAAAOD/AQAAAOA/AAAAAAD4//8BAAAAAAAAAADw/wEAAADwPwAAAAAA+P//AQAAAAAAAAAAwP8HAAAAwP8BAAAAAID//x8AAAAAAAAAAAD4/wEAAADw/2AAAAAA4P//BwAAAAAAAAAAAPj/DwAAAPD/YAAAAADA//8DAAAAAAAAAAAA8P8/AAAA4P+DAwAAAAD8/x8AAAAAAAAAAAAA//8DAAAA/H9wAAAAAAD8/wEAAAAAAAAAAADA//8BAAAA//94AAAAAAD8/wEAAAAAAAAAAADg//8DAAAA/v9jAAAAAADwjwEAAAAAAAAAAADg//8PAAAA+P8PAwAAAAAAPQwAAAAAAAAAAAAA////AAAAgP//AAAAAAAAgEcAAAAAAAAAAAAA8P//HwAAAPD/HwAAAAAAAAAAAAAAAAAAAAAAAPz//w8AAAD4/wcAAAAAAJAAQGAAAAAAAAAAAAD+//8PAAAA/P8DAAAAAMABAD8AAAAAAAAAAAAA////HwAAAPz/BwAAAAAgAEB+AAAAAAAAAAAAAP7//w8AAAD4/w8AAAAAMEAAfgQAAAAAAAAAAAD4//8PAAAA+P8/AAAAAOA4c38AAAAAAAAAAAAA8P//BwAAAOD//wEAAADA8AwGAAAAAAAAAAAAAID//wMAAACA//8PAAAAAOMHAAAAAAAAAAAAAAAA/v8PAAAAAP7/fwAAAAAGHwgAAAAAAAAAAAAAAPD/HwAAAAD4//8HAAAALHAAAAAAAAAAAAAAAADA/z8AAAAG/P//HwAAAGzAAAAAAAAAAAAAAAAAgP8HAAAA/v///z8AAAZAACEAAAAAAAAAAAAAAKD/BwAAAP////9/AAAEAABwAAAAAAAAAAAAAABI9gMAAID/////fwCAABAACAAAAAAAAAAAAAAAAg8AAADg/////xkAYADAAQIAAAAAAAAAAAAA4AAAAAAA/v///z8AAA6APgAAAAAAAAAAAAAAwA8AAAAA8P///38eAHAA/AEBAAAAAAAAAAAAQD8AAAAAwP/////8AOAB+AMCAAAAAAAAAAAA8A8AAAAAgP/////8A+AH/AECAAAAAAAIAAAAfAxgAAAAwP///z//A/gDfwIAAAAAAAAAAACAB4MAAAAA+P////N/gH/4BwAAAAAAAAAAAAA+oAEAAADg////7/+B//f/AAAAAAAAAAAAAD4AAAAAAOD////n/+D///8DAAAAAAAAAADAHwAAAAAA8P////7h/////wAAAAAAAAAAgP4AAgAAAID////98/////8DAAAAAAAAAID/AQIAAAAA//////3/////AQAAAAAAAADg/zMAAAAA4P//////////DwAAAAAAAADA//8BAAAAgP+Pwf//////HwAAAAAAAADg//8BAAAAwP8A4P//////gwEAAAAAAID//z8AAAAA/AdE///////HPAAAAAAAgP//PwAAAADiA6j//////zEGAAAAAAD4//8HAAAA8IDs//j////DIAAAAAAA8P//DwAAAPAQ5P/8////OxAAAAAAAP7//wMAAIAf5pnn/////wAAAAAAAPz//wMAAMCPfeD8/////xgAAAAAwP//fwEAAOD3w/P/////IwAAAADA////AgAA+P/1+f////8AAAAAAPz//+YAAPD/////////AQAAAAD+//8QAAD4////////PwAAAAD8//8/AADs////////FwAAAID///wDAND+//////8/CAAAwP///gEAKP7//////4ABQAD+//EDAECc///////AAUCA/x98AACE+/////8HBoCD/x9cAADg+f////+DAPj//8CAAID3/////x8D/v9/HBgAcP//////P/D//2Y4CPD//////9f//8dwMOD2/////+f//zkfAP5/////4/9BjR+AD+7//x8OuB5/AAP8/z8A4HH4AQD4fwYAyI8fAAh/AQAgww8AwEMAgO4PAMIAAMB/GAAAANiHAAEA/AMAANAAAAAAAAAAAAA=';
 
   // ---------------- small helpers ----------------
   function vec(lon, lat) {
@@ -54,124 +43,18 @@
     return { lat: lat, lon: lon, n: lat.length };
   }
 
-  // ---------------- land: TopoJSON -> rings -> picture -> which dots are land ----------------
-  function topoRings(topo) {
-    var tf = topo && topo.transform, arcs = (topo && topo.arcs) || [];
-    var dec = arcs.map(function (arc) {
-      var x = 0, y = 0, out = [];
-      for (var i = 0; i < arc.length; i++) {
-        if (tf) {
-          x += arc[i][0]; y += arc[i][1];
-          out.push([x * tf.scale[0] + tf.translate[0], y * tf.scale[1] + tf.translate[1]]);
-        } else {
-          out.push([arc[i][0], arc[i][1]]);
-        }
-      }
-      return out;
-    });
-    function ring(ids) {
-      var pts = [];
-      for (var k = 0; k < ids.length; k++) {
-        var i = ids[k], a = dec[i < 0 ? ~i : i];
-        if (!a) return null;
-        if (i < 0) a = a.slice().reverse();
-        for (var j = pts.length ? 1 : 0; j < a.length; j++) pts.push(a[j]);
-      }
-      return pts.length > 3 ? pts : null;
-    }
-    var rings = [];
-    function add(list) {
-      for (var k = 0; k < list.length; k++) { var p = ring(list[k]); if (p) rings.push(p); }
-    }
-    function geom(g) {
-      if (!g) return;
-      if (g.type === 'GeometryCollection') (g.geometries || []).forEach(geom);
-      else if (g.type === 'Polygon') add(g.arcs || []);
-      else if (g.type === 'MultiPolygon') (g.arcs || []).forEach(add);
-    }
-    var objs = (topo && topo.objects) || {};
-    geom(objs.land || objs[Object.keys(objs)[0]]);
-    return rings;
-  }
-  function unwrap(ring) {
-    // Make longitudes continuous across the 180° line. A ring that goes all the way round
-    // (Antarctica) is closed through its pole so it can be filled as a flat shape.
-    var out = [], off = 0, prev = ring[0][0], latSum = 0;
-    for (var i = 0; i < ring.length; i++) {
-      var lon = ring[i][0], d = lon - prev;
-      if (d > 180) off -= 360; else if (d < -180) off += 360;
-      prev = lon;
-      out.push([lon + off, ring[i][1]]);
-      latSum += ring[i][1];
-    }
-    var first = out[0][0], last = out[out.length - 1][0];
-    if (Math.abs(last - first) > 180) {
-      var pole = latSum < 0 ? -90 : 90;
-      out.push([last, pole], [first, pole]);
-    }
-    return out;
-  }
-  function rasterize(rings) {
-    var W = 1080, H = 540, kx = W / 360, ky = H / 180;
-    var c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    var g = c.getContext('2d', { willReadFrequently: true });
-    g.beginPath();
-    for (var r = 0; r < rings.length; r++) {
-      var pts = unwrap(rings[r]);
-      for (var s = -360; s <= 360; s += 360) {
-        for (var i = 0; i < pts.length; i++) {
-          var x = (pts[i][0] + s + 180) * kx, y = (90 - pts[i][1]) * ky;
-          if (i) g.lineTo(x, y); else g.moveTo(x, y);
-        }
-        g.closePath();
-      }
-    }
-    g.fillStyle = '#000';
-    g.fill('evenodd');
-    var a = g.getImageData(0, 0, W, H).data;
-    c.width = c.height = 1;                 // give the memory back at once (older iPhones keep it otherwise)
-    return { W: W, H: H, kx: kx, ky: ky, a: a };
-  }
-  function isLand(r, lon, lat) {
-    var x = Math.min(r.W - 1, Math.max(0, Math.floor((lon + 180) * r.kx)));
-    var y = Math.min(r.H - 1, Math.max(0, Math.floor((90 - lat) * r.ky)));
-    return r.a[(y * r.W + x) * 4 + 3] > 127;
-  }
-  function maskFrom(topo, grid) {
-    var rings = topoRings(topo);
-    if (!rings.length) return null;
-    var r = rasterize(rings), i;
-    for (i = 0; i < CHECKS.length; i++) if (isLand(r, CHECKS[i][0], CHECKS[i][1]) !== !!CHECKS[i][2]) return null;
-    var bits = new Uint8Array(grid.n), count = 0;
-    for (i = 0; i < grid.n; i++) if (isLand(r, grid.lon[i], grid.lat[i])) { bits[i] = 1; count++; }
-    var share = count / grid.n;
-    return share > 0.18 && share < 0.4 ? bits : null;
-  }
-  function saveMask(bits) {
-    try {
-      var bytes = '', b = 0, i;
-      for (i = 0; i < bits.length; i++) {
-        if (bits[i]) b |= 1 << (i & 7);
-        if ((i & 7) === 7 || i === bits.length - 1) { bytes += String.fromCharCode(b); b = 0; }
-      }
-      localStorage.setItem(CACHE_KEY, STEP + ':' + bits.length + ':' + btoa(bytes));
-    } catch (e) { /* private mode or full storage: fine, it is only a cache */ }
-  }
-  function readMask(n) {
-    try {
-      var v = (localStorage.getItem(CACHE_KEY) || '').split(':');
-      if (v.length !== 3 || Number(v[0]) !== STEP || Number(v[1]) !== n) return null;
-      var s = atob(v[2]), bits = new Uint8Array(n), count = 0;
-      if (s.length !== Math.ceil(n / 8)) return null;
-      for (var i = 0; i < n; i++) { bits[i] = (s.charCodeAt(i >> 3) >> (i & 7)) & 1; count += bits[i]; }
-      return count / n > 0.18 && count / n < 0.4 ? bits : null;
-    } catch (e) { return null; }
+  function landMask(n) {
+    var s = window.atob(LAND_BITS), bits = new Uint8Array(n);
+    if (n !== DOTS) return bits;
+    for (var i = 0; i < n; i++) bits[i] = (s.charCodeAt(i >> 3) >> (i & 7)) & 1;
+    return bits;
   }
 
   // ---------------- the globe ----------------
+  // o: { box, canvas, pin, lon, lat } and, if wanted, size (of the globe, 1 = the box's shorter side is its radius),
+  // turn, pass and orbit (ms: the first turn, the first pass over the pin, and one round of the satellite)
   function create(o) {
-    var canvas = o.canvas, box = o.box;
+    var canvas = o.canvas, box = o.box, TURN = o.turn || 3400, PASS_AT = o.pass || 5000, ORBIT_MS = o.orbit || 16000;
     var ctx = canvas && canvas.getContext && canvas.getContext('2d');
     if (!ctx || typeof Path2D === 'undefined' || !window.requestAnimationFrame) return null;
 
@@ -211,12 +94,12 @@
 
     var W = 0, H = 0, dpr = 1, cx = 0, cy = 0, R = 0, dotR = 1;
     var ex = [0, 1, 0], ey = [0, 0, 1], ez = [1, 0, 0];
-    var dots = null, landFrom = 0;
+    var dots = null;
     var view = { lon: o.lon + VIEW_LON - 100, lat: VIEW_LAT - 6 };
-    var move = reduced ? null : { from: { lon: view.lon, lat: view.lat }, t0: start, dur: 3400, ease: easeOut };
+    var move = reduced ? null : { from: { lon: view.lon, lat: view.lat }, t0: start, dur: TURN, ease: easeOut };
     if (reduced) view = home(start);
     var dragging = false, last = null;
-    var running = !document.hidden, inView = true, raf = 0, lastDraw = 0, dirty = true;
+    var held = false, running = !document.hidden, inView = true, raf = 0, lastDraw = 0, dirty = true;
     var pinW = 0, pinH = 0, pinShown = null;
 
     function home(now) {
@@ -256,15 +139,14 @@
       if (!w || !h) return false;
       var rtl = document.documentElement.dir === 'rtl', narrow = w < 440;
       var d = Math.min(2, window.devicePixelRatio || 1), key = [w, h, d, rtl].join();
-      box.classList.toggle('g-narrow', narrow);     // smaller cards in a small box (styles in style.css)
       if (key !== sizeKey) {                        // resizing a canvas wipes it, so only when the size changed
         sizeKey = key;
         dpr = d; W = w; H = h;
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
-        R = Math.min(w, h) * (narrow ? 0.36 : 0.385);
-        cx = w / 2 + (narrow ? 0 : (rtl ? -1 : 1) * w * 0.04);
-        cy = h * (narrow ? 0.46 : 0.5);
+        R = Math.min(w, h) * (o.size || 0.4);
+        cx = w / 2 + (narrow ? 0 : (rtl ? -1 : 1) * w * (o.shift || 0));
+        cy = h * 0.5;
         dotR = Math.max(0.8, Math.min(1.6, STEP * RAD * R * 0.27));
         paintBase();
       }
@@ -312,7 +194,7 @@
     }
 
     // ---------- land dots ----------
-    function setDots(bits, instant) {
+    function setDots(bits) {
       var n = 0, i, j = 0;
       for (i = 0; i < bits.length; i++) n += bits[i];
       var X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n), near = new Uint8Array(n);
@@ -325,27 +207,6 @@
         j++;
       }
       dots = { X: X, Y: Y, Z: Z, near: near, n: n };
-      landFrom = instant || reduced ? -FADE * 2 : performance.now();
-      dirty = true;
-      kick();
-    }
-    function loadLand() {
-      var cached = readMask(grid.n);
-      if (cached) { setDots(cached, true); return; }
-      if (!window.fetch) return;
-      var i = 0;
-      (function next() {
-        if (i >= LAND_URLS.length) return;      // no land: the globe still shows its grid lines
-        fetch(LAND_URLS[i++], { credentials: 'omit' })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-          .then(function (topo) {
-            var bits = maskFrom(topo, grid);
-            if (!bits) throw new Error('land map did not check out');
-            saveMask(bits);
-            setDots(bits, false);
-          })
-          .catch(next);
-      })();
     }
 
     // ---------- drawing ----------
@@ -368,9 +229,7 @@
       ctx.strokeStyle = 'rgba(143,208,202,0.13)';
       ctx.stroke();
     }
-    function drawLand(now) {
-      if (!dots) return;
-      var fade = Math.min(1, (now - landFrom) / FADE);
+    function drawLand() {
       var NB = 6, paths = [], i, nearPath = new Path2D();
       for (i = 0; i < NB; i++) paths.push(new Path2D());
       var X = dots.X, Y = dots.Y, Z = dots.Z, near = dots.near, n = dots.n;
@@ -387,13 +246,12 @@
       }
       ctx.fillStyle = LAND;
       for (i = 0; i < NB; i++) {
-        ctx.globalAlpha = fade * (0.25 + 0.75 * (i + 0.5) / NB);
+        ctx.globalAlpha = 0.25 + 0.75 * (i + 0.5) / NB;
         ctx.fill(paths[i]);
       }
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = 1;
       ctx.fillStyle = HOME;
       ctx.fill(nearPath);
-      ctx.globalAlpha = 1;
     }
     function satAngle(now) {
       if (reduced) return closest - 0.55;
@@ -428,12 +286,12 @@
       ctx.lineWidth = 1.5;
       if (reduced) {
         ctx.beginPath(); ctx.arc(m.X, m.Y, 13, 0, TAU);
-        ctx.strokeStyle = 'rgba(255,107,74,0.55)'; ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,63,176,0.55)'; ctx.stroke();
       } else {
         for (k = 0; k < 2; k++) {
           f = (t / 2.4 + k * 0.5) % 1;
           ctx.beginPath(); ctx.arc(m.X, m.Y, 5 + 21 * f, 0, TAU);
-          ctx.strokeStyle = 'rgba(255,107,74,' + (0.75 * (1 - f)).toFixed(3) + ')';
+          ctx.strokeStyle = 'rgba(255,63,176,' + (0.75 * (1 - f)).toFixed(3) + ')';
           ctx.stroke();
         }
       }
@@ -498,7 +356,7 @@
       ctx.drawImage(base, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawGrid();
-      drawLand(now);
+      drawLand();
       drawOrbit(now);
       var m = proj(target), sat = satellite(satAngle(now), m);
       drawBeam(sat, m);
@@ -508,13 +366,13 @@
     }
 
     // ---------- animation loop ----------
-    function animating(now) {
-      return !reduced || dragging || !!move || (dots && now - landFrom < FADE);
+    function animating() {
+      return !reduced || dragging || !!move;
     }
     function frame(now) {
       raf = 0;
       if (!running || !inView || !W) return;
-      var anim = animating(now);
+      var anim = animating();
       if (dirty || dragging || (anim && now - lastDraw >= 32)) {
         draw(now);
         lastDraw = now;
@@ -529,7 +387,7 @@
       if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
     }
     function setRunning() {
-      running = !document.hidden;
+      running = !document.hidden && !held;
       if (running && inView) { dirty = true; kick(); } else stop();
     }
     document.addEventListener('visibilitychange', setRunning);
@@ -577,13 +435,24 @@
     canvas.addEventListener('pointercancel', endDrag);
     canvas.addEventListener('lostpointercapture', endDrag);
 
+    setDots(landMask(grid.n));
     layout();
-    loadLand();
     kick();
 
     return {
-      // call after the cards or the language change
-      refresh: function () { if (layout()) kick(); }
+      // call after the language or the size of the box changes
+      refresh: function () { if (layout()) kick(); },
+      // where the pin is now, in the box
+      at: function () { setBasis(currentView(performance.now())); var m = proj(target); return [m.X, m.Y]; },
+      // stop drawing while something else covers the globe, and start again from the first turn
+      hold: function () { held = true; setRunning(); },
+      again: function () {
+        held = false;
+        start = performance.now();
+        view = { lon: o.lon + VIEW_LON - 100, lat: VIEW_LAT - 6 };
+        if (reduced) view = home(start); else move = { from: { lon: view.lon, lat: view.lat }, t0: start, dur: TURN, ease: easeOut };
+        setRunning();
+      }
     };
   }
 

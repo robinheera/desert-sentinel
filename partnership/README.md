@@ -20,3 +20,9 @@
 We asked the owner on WhatsApp to confirm, in his own words, that Green Valley is working with us (6:20 PM), and to add his name and position because we would take a screenshot (7:32 PM). His reply came at 7:58 PM. The screenshot is unedited, and it shows no phone numbers.
 
 <p align="center"><img src="Green-Valley-confirmation-19-December.png" width="760" alt="WhatsApp chat with Green Valley. Today at 6:20 PM we asked the owner to confirm in his own words that Green Valley is working with us on Desert Sentinel. At 7:58 PM Joby Kuriakose, Owner, Green Valley Bottled Drinking Water, replied that he shared Desert Sentinel in the drivers' group chat and asked drivers, especially on the Al Dhafra routes, to try it; about 10 replied with a thumbs up and he thinks 3 or 4 signed up; no driver has found dumping to report yet; and they will keep reminding drivers. Above it is the letter he sent on 17 December."></p>
+
+### Our visit to the drivers, 23 December
+
+On Wednesday 23 December the owner called us, because some of his drivers were interested in Desert Sentinel. We went to their pickup station the same morning. We met 4 drivers, showed them the whole app and explained how to use it, and 3 of them turned on alerts while we were there. [More about the visit](../proof/green-valley-visit/README.md).
+
+<p align="center"><img src="../proof/green-valley-visit/driver-1.jpg" width="300" alt="Two people in front of a white Green Valley water truck. A driver holds up his phone, and one of our team points at it"></p>

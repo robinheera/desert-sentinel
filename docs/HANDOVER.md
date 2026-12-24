@@ -16,8 +16,8 @@ Desert Sentinel runs by itself. Every Wednesday, GitHub runs the satellite check
 | AI classifier | Inside each weekly run: a random forest in Earth Engine (50 trees) | Labels each alert as dumped waste, digging, vehicle tracks or moving sand, learning again from all the team's checks | `data/training.geojson` |
 | Notifications | OneSignal (free web push) | Sends one message per area with new alerts, only to people who chose that area. Holds it back when more than 15 new places turn up at once (dust, rain or a bad image) | App ID in `assets/app.js`, sending in `notify/send_alerts.py`, the limit of 15 in `pipeline/config.json` |
 | Damage reports | The team's Microsoft Form | Receives reports from residents. They never change the map by themselves | `REPORT_FORM_URL` in `assets/app.js` |
-| Offline copy | `OneSignalSDKWorker.js` (the site's service worker) | Keeps the site, its latest alerts, the map library and the fonts on the phone | Cache name `desert-sentinel-v7` |
-| Latest pictures and photo dates | Microsoft's Planetary Computer and Esri, asked by the visitor's browser | The newest clear satellite picture in an alert's box, and the date of the sharp photo on the map. If they can't be reached, the site works without them | `PC_URL` and `PHOTO_URL` in `assets/app.js` |
+| Offline copy | `OneSignalSDKWorker.js` (the site's service worker) | Keeps the site, its latest alerts and our satellite pictures of both areas on the phone | Cache name `desert-sentinel-v8` |
+| Latest pictures and photo dates | Microsoft's Planetary Computer and Esri, asked by the visitor's browser | The newest clear satellite picture of an alert, and the date of the sharp photo on the map. If they can't be reached, the site works without them | `PC_URL` and `PHOTO_URL` in `assets/app.js` |
 
 ## 2. Accounts and keys
 
@@ -41,11 +41,11 @@ Each week one of the three team members is on duty, taking turns, with no end da
 
 1. After 06:23 UAE time, open **Actions → Weekly satellite check**. The newest run should have a green tick. If it is red, see section 5.
 2. Open the live site. Within a few minutes of the run, the home page's **Last check** shows today's date.
-3. On your own device, open the site once with `#inspector` at the end of the address. This turns on inspector mode on that device only.
-4. On the alert map, sort the list by **Newest first**. Open each alert whose box says **Not checked yet**, and use its **Google Earth** link to look at the place in Google Earth's historical imagery.
+3. On your own device, open the site once with `#inspector` at the end of the address, or switch on **Inspector view** at the bottom of the About page. It shows the checking buttons on that device only, and a bar on every page says that it is on.
+4. On the alert map, sort the list by **Newest first**. Open each alert that says **Not checked yet**, and use its **Google Earth** link to look at the place in Google Earth's historical imagery.
 5. Mark it **Real damage** and pick its type (Dumped waste, Digging or Vehicle tracks), or **False alarm** if nothing was damaged. The buttons say what is on the ground, not whether the AI was right. If the change is real but looks like permitted work, such as a power line or a road, also press **Probably permitted**. It then leaves the "Only places worth a visit" list.
-6. When you're done, press **Download team checks** and **Download AI training file**. Save them as `data/checks.json` and `data/training.geojson` and commit them. Every commit must come from a team member.
-7. Open the site once with `#inspector-clear` on the same device, so it shows the published checks instead of its own copy.
+6. When you're done, open **Inspector tools** in the list and press **Download team checks** and **Download AI training file**. Save them as `data/checks.json` and `data/training.geojson` and commit them. Every commit must come from a team member.
+7. Open the site once with `#inspector-clear` on the same device, so it shows the published checks instead of its own copy. It goes back to the public view too.
 8. Read any new reports in the team's Microsoft Form. If a report points at damage, check the place and mark the alert.
 
 The next Wednesday's run learns from the new checks and labels every alert again.
@@ -54,7 +54,7 @@ The next Wednesday's run learns from the new checks and labels every alert again
 
 - In the Google Cloud console, look at the Earth Engine project's compute use. Noncommercial projects get a monthly quota of compute at no cost.
 - Check the number of devices signed up in OneSignal. When the README quotes a number, keep its date next to it.
-- In inspector mode on **Past years**, check a few of the 217 past change sites. When you're done, press **Download accuracy table** and save it in `proof/`.
+- In the inspector view on **Past years**, check a few of the 217 past change sites. When you're done, press **Download accuracy table** and save it in `proof/`.
 
 ## 5. When something goes wrong
 
@@ -78,7 +78,8 @@ GitHub emails the person who set up the workflow when a run fails.
 - **Text:** `assets/i18n.js`. Change English and Arabic together.
 - **Report form link, WhatsApp number, OneSignal App ID, the government's phone number, where routes start and the day of the weekly check:** the settings at the top of `assets/app.js`.
 - **Test before you commit:** in the repository folder run `python -m http.server`, then open http://localhost:8000.
-- After a change to a file in `assets/`, raise the number after `?v=` for all four of them, in `index.html` and in `OneSignalSDKWorker.js` (for example `?v=24` to `?v=25`), so nobody gets a new page with an old script. If you change the list of files in `OneSignalSDKWorker.js`, raise its cache name too (for example `desert-sentinel-v7` to `desert-sentinel-v8`).
+- After a change to one of the five files `style.css`, `globe.js`, `hero.js`, `i18n.js` and `app.js` in `assets/`, raise the number after `?v=` for all five, in `index.html` and in `OneSignalSDKWorker.js` (for example `?v=25` to `?v=26`), so nobody gets a new page with an old script. If you change the lists of files in `OneSignalSDKWorker.js`, raise its cache name too (for example `desert-sentinel-v8` to `desert-sentinel-v9`).
+- **Look:** the colours, fonts and sizes are at the top of `assets/style.css`. Pink means one thing on the whole site, "the ground changed here", so don't use it for anything else. The fonts and the map library are kept in `assets/fonts/` and `assets/leaflet/`, so nothing is loaded from another site for them.
 
 The weekly check saves its results as a commit under a team member's name. These commits change only `data/alerts.geojson`, `notify/sent_alerts.json` and `notify/held_alerts.json`.
 

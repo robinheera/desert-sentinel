@@ -1,8 +1,8 @@
-# Testers: Milestone 3
+# Testers
 
-Two people who are not on our team tested Desert Sentinel on their own phones. They looked at alerts on the map, sent a test report through our form and turned on alerts. Tester 2, the civil engineer, tried it while on a video call with us.
+Five people who are not on our team have tested Desert Sentinel on their own phones. Two tested it for Milestone 3, and again after our changes. [Three new people](#third-round-23-december-three-new-people) tried it on 23 December.
 
-Both agreed that we can use their answers and screen recordings in this project without their names, so names, phone numbers and faces are left out. **Test video:** [watch it on YouTube](https://www.youtube.com/watch?v=85sOlbf6y2E). It shows the site as they tested it, before the changes we made from their feedback (see [What we learned](#what-we-learned)).
+The first two looked at alerts on the map, sent a test report through our form and turned on alerts. Tester 2, the civil engineer, tried it while on a video call with us. Both agreed that we can use their answers and screen recordings in this project without their names, so names, phone numbers and faces are left out. **Test video:** [watch it on YouTube](https://www.youtube.com/watch?v=85sOlbf6y2E). It shows the site as they tested it, before the changes we made from their feedback (see [What we learned](#what-we-learned)).
 
 ## Who they are, in their own words
 
@@ -65,3 +65,15 @@ We showed both testers the new version on 18 December, with the changes in the t
 |---|---|---|
 | 15 December, the version in the test video | 3 | 3 |
 | 18 December, the new version | 4 | 4 |
+
+## Third round, 23 December: three new people
+
+Three more people who are not on our team tried the live website on their own phones. All three had travelled to Liwa for the festival. They tried the map and a report, and all three turned on phone alerts when we asked them to. This was the version that was online before the new look.
+
+| How useful is it, from 1 to 5? | Tester 3 | Tester 4 | Tester 5 |
+|---|---|---|---|
+| 23 December | 4.5 | 4.5 | 4 |
+
+That is **4.3 out of 5** on average. They told us that everything felt seamless and explained itself, and that nothing was confusing. This is our summary of what they said, not a quote.
+
+All three agreed that we can use their answers without their names.
